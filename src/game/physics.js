@@ -1,77 +1,104 @@
-// World coordinates use the top of each platform as the collision plane.
+// Forward is -Z at the default camera angle. All positions are in world space.
 export function course(zone) {
-  const profiles = [
-    [0, 0.7, 1.25, 0.45, 1.25, 1.75, 0.85, 0.2],
-    [0, 1.15, 0.55, 1.85, 0.9, 1.9, 1, 0.3],
-    [0, 0.4, 1.35, 2.35, 1.25, 0.35, 1.15, 1.8],
-    [0, 0.75, 1.5, 0.75, 1.6, 2.25, 1.2, 0.2],
-    [0, 1.55, 0.5, 1.65, 0.7, 1.95, 0.65, 1.1],
-  ]
-  const levels = profiles[zone % 5],
-    widths = [6.6, 3.1, 4.6, 2.85, 3, 4.6, 3.2, 5.1]
+  const side = zone % 2 ? -1 : 1
   const pads = []
-  let x = 0
-  levels.forEach((y, i) => {
-    const w = widths[i]
-    if (i) x += (widths[i - 1] + w) * 0.5 + 1.25 + (zone ? ((zone + i) % 3) * 0.42 : 0)
-    pads.push({ x, y, base: y, w, moving: zone > 0 && [1, 3, 6].includes(i) && (zone + i) % 2 === 0 })
-  })
-  // One-way stacked platforms. Running off the previous ledge reaches the lower lane.
-  pads[3].base = pads[3].y = pads[2].y - 1.05
-  pads[3].moving = false
-  pads.push({ ...pads[3], base: pads[2].y + 1.52, y: pads[2].y + 1.52 })
-  pads[4].y = pads[4].base = pads[2].y + 0.1
-  return pads
-}
-export function createPlayer() {
-  return { x: 0, y: 0, vx: 0, vy: 0, face: 1, on: 0, extra: true, grace: 0.1, buffer: 0, checkpoint: 0 }
-}
-export function respawn(p, pads, index) {
-  Object.assign(p, createPlayer(), { x: pads[index].x, y: pads[index].y, on: index, checkpoint: index })
-}
-export function step(p, pads, dir, dt, time, limit, fx) {
-  for (let i = 0; i < pads.length; i++) {
-    const b = pads[i]
-    if (b.moving) b.y = b.base + 0.44 * Math.sin(time * 1.85 + i)
-    if (p.on === i) p.y = b.y
+  const add = (x, z, y, w, d, kind, drift = 0) => {
+    const pad = { x: side * x, home: side * x, z, y, w, d, kind, drift }
+    pads.push(pad)
+    return pad
   }
-  p.buffer -= dt
-  p.grace -= dt
-  if (p.on !== null) {
-    p.grace = 0.11
-    p.extra = true
+  add(0, -5, 0, 18, 23, 'start')
+  const start = { x: 0, y: 0, z: 0 }
+  const first = { x: 0, y: 0, z: -9.5 }
+  const turn = [4, 9, 1, -7, 6, -6][zone % 6]
+  if (!zone) add(1, -18, 0, 6, 6, 'bridge')
+  else {
+    add(turn * 0.25, -19, 0.45, 5, 4, 'tile')
+    add(turn * 0.69, -24, 1.1, 4.7, 4, 'tile', zone % 3 === 1 ? 1.35 : 0)
   }
+  const h = zone ? 1.5 : 0
+  const stop = add(turn, zone ? -34 : -27, h, 16, 14, 'stop')
+  const last = { x: stop.x, y: h, z: stop.z + 1 }
+  const ledge = add(turn, stop.z - 10, h + 0.45, 9, 4.4, 'ledge')
+  const forks = [-1, 1].map((s) => add(turn + s * 3.8, ledge.z - 5.7, h + 1.05, 5.7, 5, 'fork'))
+  const exitX = turn + ((zone % 3) - 1) * 2.2
+  add(exitX, ledge.z - 11.7, h + 1.65, 7, 4.8, 'tile', zone % 2 ? 0 : 1)
+  if (zone > 1) {
+    add(exitX + side * 4.5, ledge.z - 17.3, h + 2.1, 5.6, 4.2, 'tile', zone > 4 ? 1.25 : 0)
+    add(exitX + side * 6, ledge.z - 23, h + 2.4, 5.5, 4.8, 'tile')
+  }
+  const end = add(
+    exitX + (zone > 1 ? side * 4 : 0),
+    ledge.z - (zone > 1 ? 31 : 20),
+    h + (zone > 1 ? 2.65 : 2),
+    13,
+    11,
+    'end',
+  )
+  return { pads, start, first, last, stop, ledge, forks, end }
+}
+export function player(pos) {
+  return {
+    x: pos.x,
+    y: pos.y,
+    z: pos.z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    face: 0,
+    on: pos,
+    extra: true,
+    grace: 0.1,
+    buffer: 0,
+  }
+}
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+export function contains(a, p, margin = 0.15) {
+  return Math.abs(p.x - a.x) <= a.w / 2 + margin && Math.abs(p.z - a.z) <= a.d / 2 + margin
+}
+export function step(p, world, input, dt, t) {
+  for (const a of world.pads) {
+    if (!a.drift) continue
+    const x = a.home + Math.sin(t * 1.4) * a.drift
+    if (p.on === a) p.x += x - a.x
+    a.x = x
+  }
+  const scale = 7.6 / Math.max(1, Math.hypot(input.x, input.z))
+  const k = 1 - Math.exp(-dt * (p.on ? 28 : 15))
+  p.vx += (input.x * scale - p.vx) * k
+  p.vz += (input.z * scale - p.vz) * k
+  if (Math.hypot(p.vx, p.vz) > 0.35) {
+    const delta = Math.atan2(p.vx, p.vz) - p.face
+    p.face += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(dt * 20, 1)
+  }
+  p.grace = p.on ? 0.11 : p.grace - dt
   if (p.buffer > 0 && (p.grace > 0 || p.extra)) {
-    const boost = p.grace <= 0
-    if (boost) p.extra = false
-    p.vy = boost ? 9.6 : 10.9
-    p.on = null
+    if (p.grace <= 0) p.extra = false
+    p.vy = p.extra ? 10.6 : 9
     p.grace = 0
     p.buffer = 0
-    fx(boost ? 'boost' : 'jump')
+    p.on = null
+    input.jump?.(p.extra)
   }
-  const speed = 6.8
-  p.vx += Math.max(-45 * dt, Math.min(45 * dt, dir * speed - p.vx))
-  if (dir) p.face = dir
-  p.x = Math.max(-2.7, Math.min(limit, p.x + p.vx * dt))
-  const old = p.y,
-    ground = p.on
-  p.vy -= 24 * dt
+  p.buffer -= dt
+  p.x += p.vx * dt
+  p.z += p.vz * dt
+  // Keep the bank's walkway open and prevent clipping through the pillars.
+  if (Math.abs(p.z + 12) < 1.56 && Math.abs(p.x) > 2 && Math.abs(p.x) < 5.25) {
+    const edge = Math.abs(p.x) < 3.625 ? 2 : 5.25
+    if (Math.abs(Math.abs(p.x) - edge) < 1.56 - Math.abs(p.z + 12)) p.x = Math.sign(p.x) * edge
+    else p.z = -12 + Math.sign(p.z + 12) * 1.56
+  }
+  const before = p.y
+  p.vy -= 28 * dt
   p.y += p.vy * dt
   p.on = null
-  if (p.vy <= 0) {
-    for (const [i, b] of pads.entries()) {
-      if (b.disabled || Math.abs(p.x - b.x) > b.w / 2 + 0.18 || old < b.y - 0.03 || p.y > b.y) continue
-      p.on = i
-      p.y = b.y
+  for (const a of world.pads) {
+    if (before >= a.y && p.y <= a.y && p.vy <= 0 && contains(a, p)) {
+      p.y = a.y
       p.vy = 0
-      if (ground === null) fx('land')
-      if (!b.moving) p.checkpoint = i
-      break
+      p.on = a
+      p.extra = true
     }
-  }
-  if (p.y < -4.5) {
-    respawn(p, pads, p.checkpoint)
-    fx('fall')
   }
 }

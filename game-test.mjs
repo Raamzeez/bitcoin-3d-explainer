@@ -1,141 +1,130 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { course, createPlayer, respawn, step } from './src/game/physics.js'
-import { bridges, levels } from './src/game/course.js'
-import { mkdirSync } from 'node:fs'
-mkdirSync('tmp', { recursive: true })
-// Find an actual jump from each platform to its successor across the whole course.
-for (let zone = 0; zone < 10; zone++) {
-  const pads = course(zone)
-  const lane = bridges[zone][3] ? 3 : 8
-  const route = [0, 1, 2, lane, 4, 5, 6, 7]
-  for (let n = 0; n < route.length - 1; n++) {
-    let reached = false
-    for (let lead = -40; lead <= 40 && !reached; lead += 4) {
-      const p = createPlayer()
-      respawn(p, pads, route[n])
-      p.x += lead * 0.04
-      for (let tick = 0; tick < 180; tick++) {
-        if (tick === 0) p.buffer = 0.1
-        step(p, pads, 1, 1 / 120, tick / 120, pads[route[n + 1]].x + 0.3, () => {})
-        if (p.on === route[n + 1]) {
-          reached = true
+import { course, player, step, distance } from './src/game/physics.js'
+import { levels, missions } from './src/game/course.js'
+
+// Cross both answer routes using only directional input and the two jumps.
+for (let zone = 0; zone < levels.length; zone++) {
+  for (const fork of [0, 1]) {
+    const world = course(zone)
+    const pads = world.pads.filter((a) => a !== world.forks[1 - fork])
+    let time = 0
+    const dt = 1 / 120
+    for (let n = 0; n < pads.length - 1; n++) {
+      const here = pads[n],
+        there = pads[n + 1]
+      const p = player(here)
+      p.on = here
+      if (here.kind === 'start') p.z = -15
+      if (here.kind === 'stop') p.z = here.z - 5.6
+      let didJump = false,
+        landed = false
+      for (let tick = 0; tick < 250; tick++) {
+        if (tick === 0 || tick === 68) p.buffer = 0.11
+        const d = Math.max(1, distance(p, there))
+        step(
+          p,
+          world,
+          { x: (there.x - p.x) / d, z: (there.z - p.z) / d, jump: () => (didJump = true) },
+          dt,
+          (time += dt),
+        )
+        if (p.on === there) {
+          landed = true
           break
         }
       }
+      assert(didJump && landed, 'Unreachable ' + zone + ' ' + here.kind + ' to ' + there.kind + ' ' + fork)
     }
-    assert.ok(reached, 'Unreachable ' + zone + ' / ' + route[n + 1])
   }
 }
-console.log('All 70 required platform crossings reachable')
-const steps = [
-  [1],
-  [2],
-  [1, 2, 4],
-  [0],
-  [0],
-  [0, 0],
-  [0, 1, 2],
-  [1],
-  [0, 0],
-  [2],
-  [0, 1],
-  [0],
-  [1],
-  [1],
-  [0, 0, 0, 0, 1],
-  [2],
-  [1],
-  [0, 0],
-  [0, 0],
-  [2, 1, 3, 0],
-]
-async function tour(width, height, webgl) {
+console.log('All 13 islands and both routes crossed in 3D')
+const url = new URL('game.html', import.meta.url).href
+const actions = {
+  bank: [0],
+  copies: [0],
+  hash: [0, 0],
+  sign: [0],
+  edit: [0, 0],
+  split: [0, 1],
+  mine: [1],
+  fork: [1],
+  chain: [0, 0],
+  reward: [0, 0, 0, 0, 1],
+  tree: [0, 1],
+  relay: [0, 1, 2],
+  depth: [0, 0],
+  channel: [0],
+  audit: [2, 1, 3, 0],
+}
+async function play(webgl) {
   const browser = await chromium.launch({
     channel: 'chrome',
     args: [webgl ? '--enable-unsafe-swiftshader' : '--disable-webgl'],
   })
   try {
-    const page = await browser.newPage({ viewport: { width, height }, offline: true, hasTouch: width < 500 })
+    const page = await browser.newPage({
+      viewport: webgl ? { width: 1080, height: 720 } : { width: 390, height: 844 },
+      offline: true,
+    })
     const errors = []
     page.on('pageerror', (e) => {
-      console.error(e)
       errors.push(e.message)
+      console.error(e.message)
     })
-    page.setDefaultTimeout(12000)
-    await page.goto(new URL('game.html', import.meta.url).href)
-    const click = (s) => page.locator(s).click()
-    const snap = (name) => page.screenshot({ path: 'tmp/' + name + width + '.png' })
-    await click('#how')
-    await click('#understood')
-    await click('#play')
-    await click('#pause')
-    await click('#return')
-    await click('#route')
-    await click('[data-z="0"]')
-    await click('#warp')
-    if (width > 600) {
-      await page.keyboard.down('ArrowRight')
-      await page.keyboard.press('Space')
-      await page.waitForFunction(() => parseInt(document.querySelector('#score').innerText) > 0)
-      await page.keyboard.up('ArrowRight')
-    }
-    for (let id = 0; id < 20; id++) {
-      const i = Math.floor(id / 2)
-      await click('#assist')
-      if (id === 0 || id === 12 || id === 10 || id === 2) await snap('lab' + id + '-')
-      if (id === 0) {
-        await click('.options button:first-child')
-        assert.ok(await page.locator('.bad').count())
-      }
-      for (const j of steps[id]) await page.locator('.options button').nth(j).click()
-      await page.waitForSelector('#resume')
-      if (id === 12) assert.match(await page.locator('code').innerText(), /^00[\da-f]{62}$/)
+    page.setDefaultTimeout(14000)
+    await page.goto(url)
+    const click = (selector) => page.locator(selector).click()
+    const option = (i) => click('.options button:nth-child(' + (i + 1) + ')')
+    assert.equal(await page.isHidden('#fallback'), webgl)
+    if (webgl) {
+      await page.keyboard.down('w')
+      await page.waitForSelector('#sheet[open]')
+      await page.keyboard.up('w')
+      assert.match(await page.innerText('#score'), /^3 /)
+      assert.equal(await page.locator('.options button').count(), 1)
+      assert.equal(await page.innerText('.options button'), 'Send $30 to Bob')
+      await option(0)
+      assert.deepEqual(await page.locator('.account strong').allTextContents(), ['$70', '$50'])
       await click('#resume')
-      if (id % 2 === 0) {
-        if (id === 0) {
-          await page.waitForTimeout(550)
-          await snap('bridge')
-          await click('#lane' + (1 - bridges[i][3]))
-          assert.match(await page.locator('#question').innerText(), /Try again/)
-        }
-        await click('#lane' + bridges[i][3])
-        if (id === 4) {
-          await page.reload()
-          await click('#play')
-          assert.equal(await page.locator('#goal').innerText(), levels[i].goals[1])
-        }
-      } else {
-        await click('#assist')
-        if (i < 9) await click('#forward')
-        console.log('Passed', width, levels[i].name)
-      }
+      await page.reload()
+      await page.waitForSelector('#goal:text("Walk to the two computers")')
+      await page.keyboard.press('m')
+      await click('[data-zone="0"]')
     }
-    assert.match(await page.locator('#sheetTitle').innerText(), /Delivery complete/i)
-    await snap('end')
-    await click('#forward')
-    await click('#play')
-    assert.equal(await page.locator('#goal').innerText(), levels[0].goals[0])
-    await click('#route')
-    await click('#trial')
-    for (const [n, choice] of [1, 2, 0, 0, 1, 1].entries()) {
-      if (n === 4) {
-        await page.locator('#share').focus()
-        await page.keyboard.press('Home')
-        for (let j = 1; j < 30; j++) await page.keyboard.press('ArrowRight')
+    for (const [zone, l] of levels.entries()) {
+      assert.equal(await page.innerText('#title'), l.name)
+      for (const id of l.ids) {
+        await click('#assist')
+        assert.equal(await page.innerText('#inside h2'), missions[id][0])
+        const [, , type, correct] = missions[id]
+        if (Array.isArray(type)) {
+          await option((correct + 1) % type.length)
+          assert(await page.isVisible('.answer.bad'))
+        }
+        for (const i of Array.isArray(type) ? [correct] : actions[type]) await option(i)
+        await click('#resume')
       }
-      if (n === 1 || n === 4) await snap('trial' + n + '-')
-      await page.locator('.options button').nth(choice).click()
+      if (webgl) await click('#assist')
+      await click('#lane' + (1 - l.bridge[3]))
+      assert(await page.isVisible('#fork'))
+      await click('#lane' + l.bridge[3])
+      await click('#assist')
+      await click('#next')
+    }
+    for (const i of [1, 2, 0, 0, 1, 1]) {
+      if (await page.isVisible('#share')) await page.locator('#share').fill('30')
+      await option(i)
       await click('#advance')
     }
-    assert.equal(await page.locator('#inside h2').innerText(), 'Node operator')
-    await click('#returnMap')
-    assert.match(await page.locator('#trial').innerText(), /Replay/)
-    console.log('Passed operator trial at', width)
+    assert.equal(await page.innerText('h2'), 'Payment verified')
+    await click('#overview')
+    assert.equal(await page.locator('.map button b:text("✓")').count(), 13)
     assert.deepEqual(errors, [])
+    console.log(webgl ? '3D' : 'No WebGL', '26 lessons, 13 junctions, 6 advanced checks passed')
   } finally {
     await browser.close()
   }
 }
-await tour(1280, 760, true)
-await tour(390, 844, false)
+await play(false)
+await play(true)

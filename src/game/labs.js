@@ -51,11 +51,11 @@ export function lab(id, host, finish) {
   function won() {
     answer.className = 'answer good'
     answer.textContent = pass || correct
-    options.querySelectorAll('button').forEach((b) => (b.disabled = true))
+    options.replaceChildren()
     const b = document.createElement('button')
     b.className = 'prime'
     b.id = 'resume'
-    b.textContent = id % 2 ? 'Power up the portal →' : 'Continue →'
+    b.textContent = 'Continue →'
     b.onclick = finish
     host.append(b)
     b.focus({ preventScroll: true })
@@ -64,7 +64,7 @@ export function lab(id, host, finish) {
   if (Array.isArray(type)) {
     buttons(type, (i, b) => {
       if (i === correct) {
-        b.className = 'correct'
+        draw(caption('Correct', type[i]))
         won()
       } else {
         b.className = 'wrong'
@@ -74,35 +74,63 @@ export function lab(id, host, finish) {
     })
     return
   }
-  if (type === 'split') {
-    let bob = 5000,
-      change = 4000
-    const update = () =>
+
+  const explain = (message) => (host.querySelector('p').textContent = message)
+  if (type === 'bank') {
+    const account = (name, before, after) =>
+      '<div class="account"><b>' +
+      name +
+      '</b><span>$' +
+      before +
+      '</span>' +
+      (after ? '<i>→</i><strong>$' + after + '</strong>' : '') +
+      '</div>'
+    const ledger = (paid) => draw(account('Alice', 100, paid ? 70 : 0) + account('Bob', 20, paid ? 50 : 0))
+    ledger(false)
+    single('Send $30 to Bob', () => {
+      ledger(true)
+      explain('Alice’s balance went down by $30. Bob’s went up by $30.')
+      won()
+    })
+  }
+  if (type === 'copies') {
+    const nodes = (b) =>
       draw(
-        caption('Alice’s input', '10,000 sats') +
-          '<div class="row">' +
-          caption('Bob', bob) +
-          caption('Change', change) +
-          caption('Fee', 10000 - bob - change) +
-          '</div>',
+        caption('Node A · first request', 'Pay Bob $70') +
+          caption('Node B · first request', b ? 'Pay Carol $70' : '?'),
       )
-    update()
-    buttons(['Bob −1,000', 'Bob +1,000', 'Change −200', 'Change +200', 'Check transaction'], (i) => {
-      if (i === 4) {
-        if (bob === 6000 && change === 3800) return won()
-        return note(
-          bob !== 6000
-            ? 'Bob needs exactly 6,000 sats.'
-            : bob + change > 10000
-              ? 'The outputs exceed the input. Reduce the change.'
-              : 'Subtract 6,000 and 200 from 10,000 to find the change.',
-          true,
+    nodes(false)
+    single('Check what node B saw first', () => {
+      nodes(true)
+      won()
+    })
+  }
+  if (type === 'channel') {
+    const balances = (a, b) => draw(caption('Alice', a + ' sats') + caption('Bob', b + ' sats'))
+    balances('8,000', '2,000')
+    single('Send 3,000 sats', () => {
+      balances('5,000', '5,000')
+      won()
+    })
+  }
+  if (type === 'split') {
+    draw(caption('Alice’s input', '10,000 sats'))
+    single('Pay Bob 6,000 sats', () => {
+      draw(caption('Bob', '6,000 sats') + caption('Left over', '4,000 sats'))
+      explain('The miner gets a 200-sat fee. How much of the 4,000 sats should return to Alice as change?')
+      buttons(['4,000 sats', '3,800 sats', '200 sats'], (i) => {
+        if (i !== 1)
+          return note(
+            i === 0 ? 'Leave 200 sats for the miner.' : 'That’s the fee. Subtract it from 4,000.',
+            true,
+          )
+        draw(
+          caption('Bob', '6,000 sats') +
+            caption('Alice’s change', '3,800 sats') +
+            caption('Miner fee', '200 sats'),
         )
-      }
-      if (i < 2) bob = Math.max(0, Math.min(10000, bob + (i ? 1000 : -1000)))
-      else change = Math.max(0, Math.min(10000, change + (i === 3 ? 200 : -200)))
-      update()
-      note('')
+        won()
+      })
     })
   }
   if (type === 'sign' || type === 'edit') {
@@ -175,9 +203,12 @@ export function lab(id, host, finish) {
           ),
       )
     render(false)
-    single('Flip the last bit', () => {
+    single('Change 6000 to 6001', () => {
       render(true)
-      note(count + ' of 256 bits changed. Orange marks changed hex digits.')
+      explain(
+        'That edit flipped one bit of the message. Orange marks the parts of the fingerprint that changed.',
+      )
+      note(count + ' of 256 bits changed.')
       single('Restore the original', () => {
         render(false)
         won()
@@ -197,7 +228,8 @@ export function lab(id, host, finish) {
     buttons(['Hash A', 'Hash C', 'Pair CD'], (i) => {
       if (i !== 0) return note('B’s neighbor at the bottom is A.', true)
       render(1)
-      note('AB is ready. Which digest represents the whole other half?')
+      note('')
+      explain('AB is ready. Which hash covers the other half of the tree?')
       buttons(['Hash D', 'Pair CD', 'Hash C'], (j) => {
         if (j !== 1) return note('One leaf is only half of the right subtree.', true)
         render(2)
@@ -245,6 +277,8 @@ export function lab(id, host, finish) {
     single('Halve subsidy', () => {
       halves++
       render()
+      if (halves === 4)
+        explain('The miner can also claim fees. Add 0.0002 BTC to the subsidy. How much can the miner claim?')
       if (halves === 4)
         buttons(['3.125 BTC', '3.1252 BTC', '6.2502 BTC'], (i) =>
           i === 1 ? won() : note('Add exactly 0.0002 BTC to the remaining subsidy.', true),
@@ -321,6 +355,7 @@ export function lab(id, host, finish) {
       b.className = 'correct'
       note('')
       if (n === 4) won()
+      else explain('Which step comes next?')
     })
   }
 }
