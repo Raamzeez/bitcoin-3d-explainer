@@ -3,32 +3,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101c38">
-<title>Bitbound · The Lost Beacon</title>
+<title>Bitbound · Beacon Isle</title>
 <style>/*style*/</style>
 </head><body>
 <main id="game">
-<canvas id="scene" aria-label="Move with WASD or arrow keys. Jump with Space, then jump again in the air. Drag to look around. H assists with a crossing."></canvas>
+<canvas id="scene" aria-label="Explore Beacon Isle. Move with WASD, hold Space to hover and use Shift to dash. M opens the island map."></canvas>
 <header>
 <section id="place"><small id="number"></small><strong id="title"></strong><div id="steps"></div></section>
 <nav>
  <output id="score" aria-label="Stars collected"></output>
  <button id="sound" title="Music and sound" aria-label="Music and sound"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/><path id="slash" d="M3 3l18 18"/></svg></button>
- <button id="route" title="Chapter map (M)" aria-label="Chapter map"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg></button>
+ <button id="route" title="Chapter map (M)" aria-label="Island map"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg></button>
  <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></svg></button>
 </nav>
 </header>
-<div id="readout" hidden aria-live="polite"></div>
-<div id="ribbon" hidden></div>
-<div id="markers"><div class="pin" id="left"></div><div class="pin" id="right"></div></div>
-<div id="notice" hidden></div>
-<section id="guide" title="Toggle textbook notes (F)">
- <div id="avatar"><i></i></div>
- <div><small id="speaker">Luma</small><div id="speech" role="status"></div></div>
-</section>
-<footer><span><kbd>W A S D</kbd> Move</span><span><kbd>Space ×2</kbd> Double jump</span><span><kbd>Drag</kbd> Camera</span><span><kbd>F</kbd> Notes</span><span><kbd>H</kbd> Assist</span></footer>
-<div id="touch"><div id="stick" aria-label="Move joystick"><i></i></div><button id="jump" aria-label="Jump">↑</button></div>
-<div id="fallback" hidden>WebGL 2 is unavailable. Follow the story using the controls below.</div>
-<div id="assistChoices" hidden></div>
+
+<button id="compass" aria-label="Open island map"><canvas width="320" height="320" id="radar"></canvas></button>
+<div id="fuel" hidden><i></i></div>
+<div id="cue" hidden></div>
+<footer><span><kbd>W A S D</kbd> Move</span><span><kbd>Hold Space</kbd> Hover</span><span><kbd>Shift</kbd> Dash</span><span><kbd>Drag</kbd> Look</span></footer>
+<div id="touch"><div id="stick" aria-label="Move joystick"><i></i></div><div id="actions"><button id="dash" aria-label="Dash">»</button><button id="jump" aria-label="Hold to hover">↑</button></div></div>
+<div id="fallback" hidden>WebGL 2 is unavailable. <button id="guideLink">Open field guide</button></div>
 <dialog id="sheet" aria-labelledby="caption"><div class="bar"><small id="caption"></small><button id="close" aria-label="Close">×</button></div><div id="inside"></div></dialog>
 </main><script>/*javascript*/</script>
 </body></html>

@@ -2,19 +2,19 @@
 
 [Play Bitbound](https://raamzeez.github.io/bitcoin-3d-explainer/game.html) · [Explore the 3D atlas](https://raamzeez.github.io/bitcoin-3d-explainer/)
 
-## Bitbound · The Lost Beacon
+## Bitbound · Beacon Isle
 
-Open [game.html](game.html) and guide Pip and Luma through a continuous 3D world. Run onto the bank switch to transfer $30 from Alice to Bob. When the four computers disagree, bring the Beacon back online by learning how Bitcoin detects edits, checks authorization, tracks value and orders valid history.
+Open [game.html](game.html) in a WebGL 2 browser. Walk into the golden envelope to send $30 from Alice to Bob. Watch the coin stacks change and the bridge rise. Cross it to change a letter at Fingerprint Falls, or turn off the trail and explore the coast. Four lamps on the lighthouse correspond to edits, authorization, value and ordering. They light up at Fingerprint Falls, Key Observatory, Coin Orchard and Fork Ridge.
 
-The 86 encounters follow *Bitcoin and Blockchain* pages 3–29 and the programming labs on pages 30–31. Animated signs show the result of each landing. Land on a labeled branch to make a choice. On wide islands, jump to the side platforms to collect their pieces. Extra gold stars reward optional jumps. The original score starts on the first movement or tap. The music button mutes it.
+The island has fourteen landmarks, five sky trails and a timed water course. The chapter numbers follow *Bitcoin and Blockchain*. The game illustrates selected examples through motion and changes in the scenery. The optional field guide includes notes on pages 3–31 and 86 worked examples. No dialogue or quizzes interrupt play. Music begins on the first keypress or tap.
 
-- WASD or arrow keys move. Space jumps. Press Space again near the top for a boost.
-- Drag or hold Q/E to rotate. R resets the camera. On touchscreens use the joystick, swipe to look, and tap the arrow to jump.
-- F or tapping Luma toggles the current page’s field notes. M opens the journey map. Escape pauses.
-- H assists with a crossing. At a decision it moves Pip to the takeoff ledge. Land on your answer. The pause menu also offers Assist.
-- Local storage saves progress and stars. Without WebGL 2 the story runs in lesson-only mode.
+- Use WASD or the arrow keys to run. Tap Space to jump, hold it to hover and release it to glide down. Shift dashes and spins gears. Touching land or water recharges the jets.
+- Run onto water to unfold a board. Enter a rising column of turquoise rings for a lift. At the top, ride the sky trail and steer sideways to catch stars. Dash to leave the trail or hold hover during ascent to fly freely.
+- Drag or hold Q/E to turn the camera. R faces north. On a touchscreen use the joystick, swipe to look, hold ↑ for flight and tap » to dash.
+- The compass shows orange points for nearby interactions and turquoise ones for updrafts. Press M or select the compass for fast travel. F opens the field guide. Escape pauses and offers a replay of the current area.
+- The browser saves completed landmarks, stars and audio preferences locally. With WebGL 2 unavailable, the field guide remains readable.
 
-The educational simulations use ephemeral Schnorr keys, SHA-256, a sample 80-byte header, an easy proof puzzle and integer satoshi accounting. Toy serialization and example keys are for learning only. No wallet, network connection or real funds are required.
+The demonstrations use ephemeral Schnorr keys, SHA-256, a sample 80-byte header, an easy proof puzzle and integer satoshi accounting. The 64 tiles at the falls encode the 64 hexadecimal digits of a SHA-256 digest. The proof puzzle uses a short text input and a prefix target for teaching. No wallet, network connection or real funds are required.
 
 ## 3D atlas
 
@@ -29,7 +29,7 @@ The central coin represents the topic. Bitcoin has no central server. The map co
 Use Node 22 or newer and npm. The tests and poster generator use a locally installed Google Chrome.
 
 - Run `npm ci` and `npm run build` to rebuild both standalone pages.
-- Run `npm test` to exercise the tour, experiments, keyboard navigation, glossary, sources and camera controls offline at desktop and mobile viewport sizes. Game checks cover jump trajectories, side islands, audio output and muting, page travel, the textbook exercises, wrong turns, progress restoration and the WebGL-free route.
+- Run `npm test` to exercise the tour, experiments, keyboard navigation, glossary, sources and camera controls offline at desktop and mobile viewport sizes. Game checks cover hover physics, sky trails, the water race, all fourteen milestones, offline touch and keyboard controls, music, worked examples, saved progress and the WebGL-free guide.
 - After changing models or camera framing, run `node capture.mjs` on a fresh build, then `npm run build` again. This refreshes the bundled still views for browsers without WebGL2.
 
 The lesson copy and page references are in `src/lessons.js`. Three.js models are in `src/models.js`, the camera and network in `src/world.js`, and the individual lesson scenes in `src/diagrams.js`. The mining example computes double SHA-256 on a short message and nonce with a deliberately easy target. Other experiments use illustrative state changes.

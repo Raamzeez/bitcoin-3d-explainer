@@ -2,8 +2,9 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { add, group, glow, batch, flat } from '../models.js'
 import { texture } from '../models.js'
-import { beats } from './course.js'
-import { contains } from './physics.js'
+import { compute, computeTrial } from './labs.js'
+import { items, props, beacons } from './island.js'
+import { regions, ground, groundAt, surface, smooth, waterY, clamp, distance, roads } from './physics.js'
 
 const pi = Math.PI
 const metal = (c) => new T.MeshPhongMaterial({ color: c, specular: 0x343849, shininess: 32 })
@@ -115,8 +116,8 @@ function courier(scene) {
     node = a
   }
   return (p, time, cover) => {
-    const run = Math.hypot(p.vx, p.vz) / 7.6,
-      air = p.on === null,
+    const run = Math.min(1, Math.hypot(p.vx, p.vz) / 9),
+      air = !p.on,
       bob = Math.sin(time * 3.32)
     root.rotation.y = cover ? -0.49 + Math.sin(time * 0.8) * 0.13 : p.face + (p.spin * 2 * pi) / 0.39
     root.rotation.x = !air && run > 0.5 ? 0.1 : 0
@@ -126,11 +127,11 @@ function courier(scene) {
     for (const eye of eyes) eye.scale.y = Math.sin(time * 2.07) > 0.994 ? 0.075 : 1
     limbs.forEach(({ leg, arm, side, jet }) => {
       const swing = Math.sin(time * 13) * side * run
-      leg.rotation.x = air ? side * 0.65 : swing * 0.76
+      leg.rotation.x = p.skim ? side * 0.27 : p.hover ? -0.31 : air ? side * 0.65 : swing * 0.76
       arm.rotation.x = air ? -0.53 * side : -swing
       arm.rotation.z =
         side * (cover && side === -1 ? 2.25 + Math.sin(time * 4.5) * 0.3 : air ? 1 : 0.18 + 0.08 * bob)
-      jet.visible = air && !p.extra && p.vy > 0
+      jet.visible = p.hover
     })
     tails.forEach((a, i) => (a.rotation.x = 0.18 * Math.sin(time * 7 - i * 0.7) - 0.056 + run * 0.06))
     root.position.set(p.x, p.y, p.z)
@@ -184,7 +185,7 @@ function sign(p, str, x, y, z, w, h, color = '#123668', bg = null) {
   )
   map.anisotropy = 4
   const mat = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
-  add(p, new T.Mesh(new T.PlaneGeometry(w, h), mat), x, y, z)
+  return add(p, new T.Mesh(new T.PlaneGeometry(w, h), mat), x, y, z)
 }
 function tree(p, x, z, s, color) {
   const a = group(p, x, 0, z)
@@ -237,23 +238,6 @@ const jade = metal(0x039080),
   foam = flat(0xedffff),
   beam = flat(0xff526d),
   led = flat(0x30fada)
-const styles = [
-  [turf, jade, blossom],
-  [ice, blue, teal],
-  [navy, purple, lilac],
-  [turf, leaf, orange],
-  [sand, coral, red],
-  [steel, bronze, orange],
-  [white, blue, ice],
-  [cream, coral, metal(0xff986a)],
-  [mint, teal, lilac],
-  [navy, blue, pink],
-  [lilac, purple, ice],
-  [ice, teal, sunny],
-  [turf, jade, blossom],
-  [steel, blue, orange],
-]
-
 const sides = [-1, 1]
 function crown(a, x, z, m, s = 1) {
   const o = group(a, x, 0, z)
@@ -263,32 +247,6 @@ function crown(a, x, z, m, s = 1) {
   for (let j = 0; j < 6; j++)
     oval(o, m, Math.sin(j * 2.5) * 1.07, 2.45 + j * 0.27, Math.cos(j * 2.5) * 0.75, 1.22, 1.15, 1.19)
   oval(o, leaf, 0, 0, 0, 1.12, 0.14, 0.84)
-}
-function grass(a, p, rng, color) {
-  for (const s of sides) {
-    for (let i = 0; i < Math.floor(p.d * 1.7); i++) {
-      const x = (p.w / 2 - 0.6 - rng() * 3.5) * s,
-        z = (rng() - 0.5) * (p.d - 1.2)
-      if (i % 3 === 0) oval(a, i % 2 ? mint : lime, x, 0.12, z, 0.5, 0.45, 0.54)
-      else {
-        for (const f of sides) post(a, leaf, 0.095, 0.4, x + f * 0.095, 0.14, z, 0).rotation.z = -f * 0.58
-        if (i % 2 === 0) {
-          for (let k = 0; k < 5; k++)
-            oval(
-              a,
-              [white, sunny, pink][i % 3],
-              x + 0.127 * Math.sin(k * 1.257),
-              0.42 + 0.127 * Math.cos(k * 1.257),
-              z,
-              0.099,
-            )
-          oval(a, sunny, x, 0.42, z + 0.08, 0.09)
-        }
-      }
-    }
-    for (let i = 0; i < Math.floor(p.d / 7); i++)
-      crown(a, (p.w / 2 - 1.53 - rng()) * s, -p.d / 2 + 3 + i * 6.8, color, 0.85 + rng() * 0.37)
-  }
 }
 function tower(a, x, y, z, h, c) {
   const p = group(a, x, y, z)
@@ -304,68 +262,6 @@ function tower(a, x, y, z, h, c) {
   post(p, c, 2.21, 2.1, 0, h + 1.32, 0, 0.54)
   post(p, sunny, 0.073, 1.77, 0, h + 2.98, 0)
   oval(p, sunny, 0, h + 3.8, 0, 0.27)
-}
-function bank(a) {
-  for (const s of sides) {
-    tower(a, 8.4 * s, 0, -12.1, 6.5, jade)
-    const x = 5.69 * s
-    post(a, white, 0.51, 5.7, x, 2.85, -12, 0.4)
-    for (const y of [0.4, 4.55]) post(a, sunny, 0.7, 0.32, x, y, -12)
-    for (let j = 0; j < 3; j++)
-      box(a, white, 1.9 - j * 0.27, 0.24, 2 - j * 0.2, x, 0.1 + 0.23 * j, -12, 0.066)
-    for (let j = -1; j <= 1; j++) box(a, cream, 0.088, 3.4, 0.17, x + j * 0.22, 2.54, -11.55, 0.04)
-    box(a, jade, 1.74, 2.54, 0.13, x, 3.09, -11.22, 0.062)
-    box(a, sunny, 1.76, 0.12, 0.16, x, 1.98, -11.22)
-    sign(a, '$', x, 3.19, -11.12, 1.15, 1.5, '#fff3ca')
-  }
-  box(a, jade, 13.85, 3.66, 1.27, 0, 5.74, -12, 0.49)
-  box(a, sunny, 12.93, 3.58, 0.64, 0, 5.72, -11.44, 0.31)
-  box(a, navy, 12.56, 3.25, 0.39, 0, 5.72, -11.21, 0.195)
-  for (let i = -6; i <= 6; i++) oval(a, neon, i * 0.94, 4.045, -11.18, 0.068)
-  for (const s of sides)
-    for (let i = 0; i < 3; i++)
-      box(a, cream, 2.6 - 0.41 * i, 0.19, 0.52, s * (3.29 + i * 0.19), 7.6 + i * 0.25, -11.98, 0.085)
-  box(a, white, 4.94, 1.12, 0.69, 0, 7.92, -11.88, 0.29)
-  sign(a, 'B A N K', 0, 7.94, -11.52, 3.94, 0.99)
-}
-function scoreboard(stage) {
-  const board = group(stage)
-  const map = texture(() => {}, 1280, 320)
-  map.anisotropy = 4
-  const ctx = map.image.getContext('2d')
-  const screen = add(
-    board,
-    new T.Mesh(new T.PlaneGeometry(12.18, 3.045), new T.MeshBasicMaterial({ map })),
-    0,
-    5.74,
-    -10.98,
-  )
-  let prev = -1
-  return (amount) => {
-    amount = Math.round(amount)
-    if (amount === prev) return
-    prev = amount
-    ctx.fillStyle = '#102748'
-    ctx.fillRect(0, 0, 1280, 320)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    for (let i = 0; i < 3; i++) {
-      const x = 220 + i * 420
-      ctx.fillStyle = '#203f64'
-      ctx.beginPath()
-      ctx.roundRect(x - 198, 14, 396, 292, 28)
-      ctx.fill()
-      ctx.font = '800 59px Arial'
-      ctx.fillStyle = ['#ffba72', '#7afbe7', '#e2e9ff'][i]
-      ctx.fillText(['ALICE', 'BOB', 'TOTAL'][i], x, 84)
-      ctx.fillStyle = 'white'
-      ctx.font = '900 127px Arial'
-      ctx.fillText('$' + [100 - amount, 20 + amount, 120][i], x, 218)
-      ctx.fillStyle = '#0c234839'
-      ctx.fillRect(x - 193, 212, 386, 5)
-    }
-    map.needsUpdate = true
-  }
 }
 function balloon(parent, x, y, z, c) {
   const b = group(parent, x, y, z)
@@ -399,477 +295,953 @@ function backdrop(scene, rng) {
       }),
     ),
   )
-  const horizon = group(scene)
-  for (let i = 0; i < 60; i++) {
+  const peaks = group(scene)
+  for (let i = 0; i < 54; i++) {
     const angle = i * 2.4,
-      r = 80 + rng() * 44,
+      r = 162 + rng() * 34,
       x = r * Math.cos(angle),
-      z = r * Math.sin(angle)
-    const h = 2 + rng() * 19
-    post(horizon, i % 2 ? teal : blue, 12, h + 25, x, (h - 25) / 2, z, 4.5)
-    oval(horizon, ice, x, h, z, 4.75, 3, 4.75)
-    const y = rng() * 32 - 8
+      z = r * Math.sin(angle),
+      h = 8 + rng() * 33
+    post(peaks, i % 2 ? teal : blue, 26, h + 19, x, (h - 19) / 2, z, 7.5)
+    oval(peaks, ice, x, h, z, 8.2, 6, 8.2)
     for (let j = -2; j <= 2; j++)
-      oval(horizon, cloud, x + j * 3.6, y, z, 5.1, 1.7 + (3 - Math.abs(j)) * rng() * 1.7, 4)
+      oval(peaks, cloud, x + j * 4, 19 + (i % 5) * 4, z, 6.2, 2 + (3 - Math.abs(j)) * rng() * 2.3, 6)
   }
-  batch(horizon)
-  const sea = add(scene, new T.Mesh(new T.PlaneGeometry(400, 400), flat(0x3fceec)), 0, -16, 0)
-  sea.rotation.x = -pi / 2
-  const floaters = []
-  for (let i = 0; i < 9; i++) {
+  batch(peaks)
+  const balloons = []
+  for (let i = 0; i < 13; i++) {
     const b = group(scene)
-    balloon(b, 0, 0, 0, [coral, jade, blue, sunny][i % 4])
+    balloon(b, 0, 0, 0, [pink, jade, sunny, blue][i % 4])
     batch(b)
-    floaters.push(b)
+    b.position.x = i === 0 ? -20 : i === 1 ? 34 : 115 * Math.sin(i * 2.4)
+    b.position.z = i < 2 ? -40 + i * 9 : 115 * Math.cos(i * 2.4)
+    balloons.push(b)
   }
-  const islands = []
-  for (let i = 0; i < 16; i++) {
-    const land = group(scene),
-      h = rng() * 7
-    post(land, navy, 2.4, 13, 0, -8, 0, 6.1)
-    post(land, wood, 5.79, 1.66, 0, -1.3, 0, 6.38)
-    post(land, turf, 6.46, 0.62, 0, -0.26, 0)
-    if (i % 4 === 0) {
-      for (let j = -1; j <= 1; j++) tower(land, j * 3.66, 0, -j, 6 + rng() * 9, j ? teal : blue)
-    } else if (i % 4 === 1) {
-      for (let j = 0; j < 4; j++) crown(land, Math.sin(j * 2) * 3, Math.cos(j * 2) * 3, blossom, 1.45)
-      hoop(land, cream, 5.7, 0.38, 0, 4, 0)
-      hoop(land, jade, 6.27, 0.17, 0, 4, 0)
-    } else {
-      for (let j = 0; j < 5; j++)
-        tree(land, Math.sin(j * 2.42) * 4, Math.cos(j * 2.42) * 4, 1 + rng(), j % 2 ? mint : leaf)
-      post(land, white, 0.88, 9, 0, 4.5, 0, 0.48)
-      oval(land, coral, 0, 9, 0, 0.68)
-    }
-    const rotor = group(land, 0, 9, 0.6)
-    if (i % 4 >= 2) {
-      for (let j = 0; j < 3; j++) {
-        const b = group(rotor)
-        b.rotation.z = (j * pi * 2) / 3
-        box(b, white, 0.69, 4.94, 0.31, 0, 2.66, 0, 0.13)
-        box(b, coral, 0.7, 0.72, 0.34, 0, 4.66, 0, 0.11)
-      }
-    }
-    land.remove(rotor)
-    box(land, water, 2.51, 23, 0.66, 0, -11.43, 6.1)
-    for (const s of sides) box(land, foam, 0.13, 22, 0.77, s * 1.23, -11, 6.15)
-    batch(land)
-    if (rotor.children.length) {
-      land.add(rotor)
-      batch(rotor)
-    }
-    const spray = group(land, 0, 0, 6.51)
-    for (let j = 0; j < 24; j++)
-      box(spray, foam, 0.06, 0.42 + rng() * 1.2, 0.03, rng() * 2.25 - 1.16, -j * 0.9, 0)
-    batch(spray)
-    land.rotation.y = i % 2 ? -0.86 : 0.86
-    land.position.x = (i % 2 ? 1 : -1) * (29 + rng() * 16)
-    land.position.y = h - 3
-    islands.push({ land, rotor, spray })
-  }
-  const skyColors = [
-    0x4098ff, 0x2fc5f4, 0x7477ed, 0xf8a854, 0xff9460, 0xff6350, 0x48adff, 0xffb661, 0x23c1b0, 0x8444d5,
-    0xbd8af8, 0x42acff, 0xffbb70, 0x5e65aa,
-  ].map((v) => new T.Color(v))
-  const fog = new T.Color()
-  let dusk = 0
-  return (p, t, ch, dt) => {
-    dusk += (([3, 6, 10, 14].includes(ch) ? 1 : 0) - dusk) * Math.min(1, dt * 0.65)
-    uniforms.night.value = dusk
-    uniforms.day.value.lerp(skyColors[ch - 1], Math.min(1, dt * 0.75))
-    scene.fog.color.set(0xbceefe).lerp(fog.set(0x573989), dusk)
-    sea.material.color.set(0x3fceec).lerp(fog.set(0x3c2262), dusk)
+  return (p, t) => {
     sky.position.copy(p)
-    horizon.position.z = p.z
-    sea.position.z = p.z
-    floaters.forEach((b, i) => {
-      b.position.set(
-        (i % 2 ? -1 : 1) * (17 + i * 3) + 2 * Math.cos(t * 0.21 + i),
-        9 + (i % 3) * 3 + Math.sin(i + t * 0.52),
-        p.z - 22 - i * 5,
-      )
-      b.rotation.y = t * 0.09
-    })
-    islands.forEach(({ land, rotor, spray }, i) => {
-      land.position.z = i * 13 - 25 + Math.round((p.z - 34 - i * 13 + 25) / 208) * 208
-      rotor.rotation.z = t * 0.72 + i
-      spray.position.y = -((t * 6 + i) % 2.7)
-      land.visible = Math.abs(land.position.z - p.z) < 90
-    })
-  }
-}
-// Regional machinery sits beside the playable route. All the moving subparts
-// are batched separately, so the scenery never alters collision bounds.
-function landmark(a, p, ch) {
-  const [, color, accent] = styles[ch - 1]
-  const beat = beats[p.id],
-    page = beat.page
-  const movable = []
-  const at = (x, y, z, fn) => {
-    const m = group(a, x, y, z)
-    movable.push({ m, fn, origin: m.position.clone() })
-    return m
-  }
-  const pillar = (x, y, z, c, h = 4) => {
-    post(a, navy, 1.7, h, x, y - h / 2, z, 1.85)
-    post(a, c, 1.97, 0.37, x, y, z)
-    post(a, white, 1.93, 0.18, x, y - 0.33, z)
-  }
-  if (p.kind === 'choice' || p.kind === 'home' || !p.target) return movable
-  const offset = p.w / 2 + 1.72
-  for (const s of sides) {
-    const x = s * offset,
-      z = s * 1.45
-    if (ch === 1 || ch === 10) {
-      pillar(x, 0, z, color)
-      const screen = group(a, x, 2.18, z)
-      screen.rotation.y = -s * 0.48
-      post(screen, navy, 0.4, 2, 0, -1.35, 0)
-      box(screen, white, 3.54, 2.77, 0.98, 0, 0, 0, 0.29)
-      box(screen, black, 3.27, 2.49, 0.56, 0, 0, 0.3, 0.27)
-      const name = page === 3 ? (s < 0 ? 'ALICE' : 'BOB') : s < 0 ? 'NODE A' : 'NODE B'
-      sign(screen, name, 0, 0.58, 0.605, 2.6, 0.64, '#77ffe5')
-      sign(
-        screen,
-        page === 3
-          ? s < 0
-            ? '$70'
-            : '$50'
-          : page === 4
-            ? s < 0
-              ? 'Bob first'
-              : 'Carol first'
-            : s < 0
-              ? 'mempool'
-              : 'validate',
-        0,
-        -0.36,
-        0.61,
-        2.85,
-        0.91,
-        '#ffda74',
-      )
-      const r = at(x, 4.48, z, (o, k) => (o.rotation.y = k * 2))
-      hoop(r, sunny, 0.59, 0.085, 0, 0, 0)
-      oval(r, neon, 0, 0, 0, 0.17)
-      box(a, navy, offset, 0.13, 0.24, x / 2, -0.42, z)
-      const packet = at(x, 0.45, z, (o, k) => {
-        o.position.x = x * (0.62 + 0.36 * Math.cos(k * 3))
-      })
-      box(packet, aqua, 0.43, 0.43, 0.43, 0, 0, 0, 0.1)
-    } else if (ch === 2) {
-      if (page === 5) {
-        const wheel = at(x, 2.54, z, (o, t) => (o.rotation.z = s * t * 0.55))
-        hoop(wheel, blue, 3.24, 0.22, 0, 0, 0)
-        hoop(wheel, ice, 2.82, 0.26, 0, 0, 0)
-        for (let i = 0; i < 12; i++) {
-          const blade = group(wheel)
-          blade.rotation.z = (i * pi) / 6
-          box(blade, white, 0.53, 0.9, 0.86, 0, 3.15, 0, 0.1)
-          box(blade, teal, 0.16, 2.46, 0.35, 0, 1.37, 0)
-        }
-        disk(wheel, sunny, 0.76, 0.69, 0, 0, 0)
-        box(a, water, 2.6, 19, 1.23, x, -5, z - 1.5)
-      } else {
-        const block = at(x, 2, z, (o, t) => {
-          o.rotation.y = t * 0.46
-          o.position.y = 2 + 0.31 * Math.sin(t)
-        })
-        box(block, navy, 3, 3, 3, 0, 0, 0, 0.29)
-        for (const side of sides)
-          box(block, p.id === 12 ? beam : led, 3.09, 0.2, 3.09, 0, side * 0.92, 0, 0.085)
-        for (let i = 0; i < 6; i++)
-          hoop(a, cream, 0.6, 0.14, x, 1, z - 1.3 - i * 0.92).rotation.y = i % 2 ? pi / 2 : 0
-      }
-    } else if (ch === 3 || ch === 11) {
-      pillar(x, -0.17, z, color)
-      const planet = at(x, 2.75, z, (o, t) => (o.rotation.y = t * s * 0.74))
-      oval(planet, purple, 0, 0, 0, 1.69)
-      for (let i = 0; i < 3; i++) {
-        const orbit = group(planet)
-        orbit.rotation.set(i * 1.05, 0.37 * i, 0)
-        hoop(orbit, i ? lilac : aqua, 2.35, 0.06, 0, 0, 0)
-        oval(orbit, sunny, 2.35, 0, 0, 0.29)
-      }
-      if (page === 25)
-        for (let i = 0; i <= beat.j; i++) box(a, ice, 2.75, 0.42, 1.1, x, i * 0.63, z + 2, 0.16)
-    } else if (ch === 4 || ch === 8) {
-      pillar(x, 0, z, color)
-      const coin = at(x, 2.77, z, (o, t) => (o.rotation.y = 0.68 * Math.sin(t * 1.2)))
-      disk(coin, orange, 2.06, 0.46, 0, 0, 0)
-      disk(coin, sunny, 1.91, 0.53, 0, 0, 0)
-      hoop(coin, cream, 1.76, 0.11, 0, 0, 0.3)
-      sign(coin, '₿', 0, 0, 0.3, 2.93, 3.35, '#fff7c8')
-      if (ch === 8) coin.scale.setScalar(1.33 * Math.pow(0.77, beat.j))
-      if (ch === 4)
-        for (let j = 0; j < 3; j++) oval(a, leaf, x + (j - 1) * 0.68, 0.48, z + 0.5, 0.68, 0.57, 0.6)
-    } else if (ch === 5 || ch === 7) {
-      for (let i = 0; i < 3; i++) {
-        box(a, white, 3, 3, 3, x + s * i * 1.8, i * 1.13, z - i * 3.65, 0.28)
-        box(a, s === 1 ? coral : blue, 3.1, 0.51, 3.1, x + s * i * 1.8, i * 1.13, z - i * 3.65, 0.16)
-      }
-      sign(a, ch === 5 ? (s < 0 ? 'A' : 'B') : s < 0 ? '101 A' : '101 B', x, 0.8, z + 1.51, 2.43, 0.86)
-      const loop = at(x, 2.7, z, (o, t) => (o.rotation.y = t))
-      hoop(loop, s < 0 ? mint : coral, 0.9, 0.136, 0, 0, 0)
-    } else if (ch === 6 || ch === 14) {
-      for (let j = 0; j < 3; j++) {
-        const m = at(
-          x + s * j * 1.7,
-          -1,
-          z - j * 3.67,
-          (o, t) => (o.position.y = Math.sin(t * 2.8 + j) * 1.34),
-        )
-        post(m, steel, 1.63, 7, 0, -0.75, 0)
-        for (let i = 0; i < 6; i++) post(m, i % 2 ? orange : neon, 1.69, 0.23, 0, i * 0.56 - 0.62, 0)
-        post(m, black, 1.9, 0.4, 0, 2.78, 0)
-      }
-    } else if (ch === 9) {
-      const origin = group(a, x, 0, z)
-      origin.rotation.y = -s * 0.61
-      for (let j = 0; j < 3; j++) {
-        for (let k = 0; k < 2 ** j; k++) {
-          const u = ((k - (2 ** j - 1) / 2) * 5.2) / 2 ** j
-          const y = 5 - j * 1.96
-          box(origin, j === 0 ? sunny : teal, 0.96, 0.96, 0.96, u, y, 0, 0.2)
-          if (j > 0)
-            box(
-              origin,
-              neon,
-              0.14,
-              2.25,
-              0.18,
-              u + ((k % 2 ? -1 : 1) * 1.3) / 2 ** j,
-              y + 0.98,
-              0,
-            ).rotation.z = (k % 2 ? 1 : -1) * Math.atan(1.3 / 2 ** j)
-        }
-      }
-    } else if (ch === 12) {
-      for (let i = 0; i < 5; i++) {
-        const ring = at(x, 1, z - 3 * i, (o, k) => (o.position.y = 1.56 + Math.sin(k * 4 + i * 0.68)))
-        hoop(ring, i % 2 ? aqua : cream, 1.46, 0.13, 0, 0, 0)
-      }
-    } else if (ch === 13) {
-      tower(a, x, 0, z, 11, jade)
-      const light = at(x, 12.8, z, (o, k) => (o.rotation.y = k * 0.74))
-      box(light, neon, 9, 0.48, 0.5, 0, 0, 0, 0.22)
-      oval(light, sunny, 0, 0, 0, 1.09)
+    for (const [i, b] of balloons.entries()) {
+      b.position.y = 15 + (i % 5) * 3 + 1.45 * Math.sin(t * 0.55 + i)
+      b.rotation.y = t * 0.13 + i
     }
   }
-  return movable
 }
 
-function padMesh(p, stage, rng) {
-  const ch = beats[p.id].ch
-  const [ground, trim, flora] = styles[ch - 1]
-  const { w, d, kind } = p
-  const root = group(stage),
-    a = group(root)
-  const big = kind === 'home' || kind === 'plaza' || kind === 'hub'
-  const track = kind === 'rail'
-  const paint = {
-    satellite: purple,
-    fast: teal,
-    tight: orange,
-    arc: teal,
-    crumble: coral,
-    shuttle: blue,
-    orbit: purple,
-    spring: pink,
-    bonus: orange,
-    rail: navy,
-    sweep: steel,
-    bridge: wood,
+// Use the very same painted terrain for the in-game compass and travel map.
+function islandTerrain(scene, rng) {
+  const size = 320
+  const map = texture((c, w, h) => {
+    c.scale(w / size, h / size)
+    c.translate(size / 2, size / 2)
+    c.fillStyle = '#8ed54d'
+    c.fillRect(-160, -160, size, size)
+    function spot(x, z, r, color) {
+      c.beginPath()
+      c.arc(x, z, r, 0, 2 * pi)
+      c.fillStyle = color
+      c.fill()
+    }
+    for (const a of regions) {
+      const gradient = c.createRadialGradient(a.x, a.z, 3, a.x, a.z, 35)
+      gradient.addColorStop(
+        0,
+        [
+          '#9dd648',
+          '#51dda3',
+          '#b4b2ff',
+          '#badb48',
+          '#ffe285',
+          '#d56046',
+          '#a1ddfe',
+          '#fdce75',
+          '#35cf86',
+          '#43dfcb',
+          '#938fd5',
+          '#ffe185',
+          '#6dc491',
+          '#76c469',
+        ][a.i],
+      )
+      gradient.addColorStop(1, 'rgba(140,221,70,0)')
+      spot(a.x, a.z, 35, gradient)
+    }
+    for (let i = 0; i < 19000; i++)
+      spot(rng() * 300 - 150, rng() * 300 - 150, 0.25 + rng() * 0.85, i % 2 ? '#0b954414' : '#ffff9127')
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    for (const [width, color] of [
+      [5.95, '#589e5591'],
+      [5.67, '#ffebb0'],
+      [5.05, '#f5cf85'],
+    ]) {
+      c.lineWidth = width
+      c.strokeStyle = color
+      for (const path of roads) {
+        c.beginPath()
+        for (const pt of path) c.lineTo(pt.x, pt.z)
+        c.stroke()
+      }
+      for (const a of regions) spot(a.x, a.z, 4.9 + width * 0.5, color)
+    }
+    for (let i = 0; i < 70000; i++)
+      spot(rng() * 300 - 150, rng() * 300 - 150, 0.036 + rng() * 0.085, i % 2 ? '#ffffed52' : '#75643825')
+  }, 2048)
+  map.anisotropy = 8
+  const geo = new T.PlaneGeometry(size, size, 240, 240)
+  geo.rotateX(-pi / 2)
+  const pos = geo.attributes.position,
+    colors = []
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      z = pos.getZ(i),
+      y = ground(x, z)
+    pos.setY(i, y)
+    const shade = 0.87 + 0.12 * Math.sin(x * 0.4) * Math.sin(z * 0.55)
+    colors.push(shade, shade, shade)
   }
-  const rim = paint[kind] || trim
-  box(a, navy, w - 0.55, big ? 3.8 : 1.25, d - 0.54, 0, big ? -2.56 : -1.09, 0, 0.54)
-  box(a, rim, w - 0.08, big ? 1.9 : 0.85, d - 0.08, 0, big ? -1.18 : -0.64, 0, 0.36)
-  box(a, big ? ground : track ? navy : kind === 'crumble' ? sand : white, w, 0.45, d, 0, -0.225, 0, 0.185)
-  if (big) {
-    grass(a, p, rng, flora)
-    if (kind === 'home') {
-      for (let j = 0; j < 15; j++) {
-        box(a, tile, 6.4, 0.165, 1.73, 0, -0.035, 7.4 - j * 1.78, 0.08)
-        for (const s of sides) box(a, white, 0.29, 0.255, 1.74, s * 3.37, -0.044, 7.4 - j * 1.78, 0.08)
-      }
-      for (const s of sides) {
-        bot(a, 4.32 * s, s * 1.55, s === 1 ? coral : teal)
-        for (let j = 0; j < 5; j++) {
-          const z = 4.5 - j * 3.8
-          post(a, navy, 0.095, 1.4, s * 6.36, 0.7, z)
-          post(a, sunny, 0.23, 0.22, s * 6.36, 1.37, z)
-          oval(a, neon, s * 6.36, 1.72, z, 0.31)
-          if (j < 4) box(a, white, 0.12, 0.12, 3.8, s * 6.36, 1.02, z - 1.9)
-        }
-        for (let j = 0; j < 15; j++) {
-          const x = (6.8 + rng() * 2.49) * s,
-            z = rng() * 19 - 12
-          oval(a, j % 2 ? mint : leaf, x, 0.41, z, 0.61, 0.73, 0.64)
-        }
-      }
-    } else {
-      if (kind !== 'hub')
-        for (const s of sides) {
-          const prop = group(a, s * 6.3, 0, -2.9)
-          if (ch === 6 || ch === 10 || ch === 14) {
-            box(prop, navy, 3, 5, 3, 0, 2.5, 0, 0.3)
-            for (let i = 0; i < 7; i++)
-              box(prop, i % 3 ? led : gold, 2.28, 0.16, 0.15, 0, 0.65 + i * 0.62, 1.5, 0.07)
-            post(prop, trim, 0.24, 2, 0, 5.7, 0)
-          } else if (ch === 3 || ch === 9 || ch === 11) {
-            for (let i = -1; i <= 1; i++)
-              post(prop, i ? flora : trim, 0.88, 5 + i * 0.83, i * 1.22, 2.49, 0, 0).rotation.z = -i * 0.25
-          } else if (ch === 7 || ch === 8 || ch === 13) {
-            tower(prop, 0, 0, 0, 6.4, trim)
-          } else {
-            hoop(prop, trim, 2.45, 0.33, 0, 2.96, 0)
-            hoop(prop, neon, 2.22, 0.09, 0, 2.96, 0)
-            bot(prop, 0, 0, flora)
-          }
-        }
-    }
-  } else if (kind === 'bridge') {
-    for (let i = 0; i < 10; i++) box(a, i % 2 ? cream : tile, w - 0.12, 0.16, 0.95, 0, 0.014, i - 4.5, 0.068)
-    for (const s of sides) {
-      for (let j = -2; j <= 2; j++) post(a, trim, 0.108, 1.2, (w / 2 - 0.14) * s, 0.6, j * 2.3)
-      box(a, sunny, 0.16, 0.12, d, (w / 2 - 0.14) * s, 1, 0, 0.06)
-    }
-  } else {
-    box(a, rim, w - 0.34, 0.055, d - 0.35, 0, 0.008, 0, 0.027)
-    box(
-      a,
-      kind === 'crumble' ? sand : track ? black : kind === 'sweep' ? steel : tile,
-      w - 0.61,
-      0.059,
-      d - 0.62,
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.computeVertexNormals()
+  const mat = new T.MeshLambertMaterial({ map, vertexColors: true })
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying float altitude;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\naltitude=position.y;')
+    shader.fragmentShader =
+      'varying float altitude;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+  diffuseColor.rgb=mix(vec3(1.,.78,.39),diffuseColor.rgb,smoothstep(.24,1.21,altitude));`,
+      )
+  }
+  const mesh = add(scene, new T.Mesh(geo, mat))
+  mesh.receiveShadow = true
+  const time = { value: 0 }
+  const ocean = add(
+    scene,
+    new T.Mesh(
+      new T.PlaneGeometry(490, 490),
+      new T.ShaderMaterial({
+        uniforms: { time },
+        vertexShader:
+          'varying vec3 v; void main(){v=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}',
+        fragmentShader: `uniform float time;varying vec3 v;void main(){
+    float a=sin(v.z*3.+sin(v.x*.84+time)+time*1.6)+sin(v.z*2.+v.x*.89-time);
+    float f=.5+.5*sin(v.x*.062+v.z*.084+time*.3);
+    vec3 col=mix(vec3(.005,.46,.86),vec3(.025,.83,.76),f);
+    col+=.38*smoothstep(1.79,1.96,a);
+    col=mix(col,vec3(.61,.86,1.),smoothstep(44.,155.,length(cameraPosition-v)));
+    gl_FragColor=vec4(col,1.);
+    #include <colorspace_fragment>
+   }`,
+      }),
+    ),
+    0,
+    waterY,
+    0,
+  )
+  ocean.rotation.x = -pi / 2
+  return { time, map: map.image }
+}
+function cable(a, m, points, w = 0.1) {
+  const curve = new T.CatmullRomCurve3(points.map((x) => new T.Vector3(...x)))
+  add(a, new T.Mesh(new T.TubeGeometry(curve, 28, w, 6, false), m))
+  return curve
+}
+function palm(a, x, z, s) {
+  const p = group(a, x, 0, z)
+  p.scale.setScalar(s)
+  for (let i = 0; i < 7; i++)
+    post(
+      p,
+      i % 2 ? bronze : wood,
+      0.24 - i * 0.012,
+      0.55,
+      i * i * 0.017,
+      0.245 + i * 0.49,
       0,
-      0.029,
-      0,
-      0.029,
+      0.206 - i * 0.012,
+    ).rotation.z = -0.032 * i
+  for (let j = 0; j < 9; j++) {
+    const f = group(p, 0.67, 3.36, 0)
+    f.rotation.y = j * 2.4
+    for (let k = 0; k < 4; k++) {
+      const b = group(f, 0.3 + k * 0.59, 0.28 * Math.sin(k * 1.28) + k * (j % 2 ? 0.19 : -0.1), 0)
+      b.rotation.z = 0.43 - 0.42 * k + (j % 2 ? 0.18 : -0.1)
+      oval(b, [mint, jade, leaf, lime][j % 4], 0, 0, 0, 0.58, 0.14, 0.45 - k * 0.068)
+    }
+  }
+  for (let j = 0; j < 3; j++)
+    oval(p, orange, 0.67 + Math.cos(j * 2.1) * 0.31, 3.22, Math.sin(j * 2.1) * 0.31, 0.216)
+}
+function landscape(scene, rng, obstacles) {
+  // Reuse a small set of detailed trees instead of duplicating geometry.
+  const prototypes = []
+  for (let k = 0; k < 5; k++) {
+    const a = new T.Group()
+    if (k === 0) palm(a, 0, 0, 1)
+    else if (k === 1 || k === 2) crown(a, 0, 0, k === 1 ? blossom : lilac)
+    else tree(a, 0, 0, 1, k === 3 ? lime : mint)
+    batch(a)
+    prototypes.push(a)
+  }
+  const trees = []
+  function plant(x, z, k, s) {
+    const y = ground(x, z)
+    const a = add(scene, prototypes[k].clone(), x, y, z)
+    a.rotation.y = rng() * 6.28
+    a.scale.setScalar(s)
+    a.traverse((o) => {
+      if (o.isMesh) o.castShadow = true
+    })
+    trees.push(a)
+    obstacles.push({ x, z, r: 0.43 + s * 0.2, top: y + 2.3 * s })
+  }
+  for (const s of sides) {
+    plant(s * 8.71, 6.1, 0, 1.12)
+    plant(s * 11.5, -1, 1, 1.37)
+    plant(s * 15, -9, 0, 1.3)
+  }
+  const pathpoints = roads.flat()
+  for (let i = 0; i < 545; i++) {
+    const x = rng() * 264 - 132,
+      z = rng() * 264 - 132
+    const y = ground(x, z)
+    if (
+      y < 0.45 ||
+      Math.hypot(x, z) < 17 ||
+      props.some((o) => Math.hypot(o.x - x, o.z - z) < 5) ||
+      regions.some((r) => Math.hypot(x - r.x, z - r.z) < 14) ||
+      pathpoints.some((p) => Math.hypot(x - p.x, z - p.z) < 5)
     )
-    for (const s of sides) box(a, track ? led : neon, 0.115, 0.04, d - 0.26, (w / 2 - 0.27) * s, 0.046, 0)
-    if (!p.target) {
-      for (const s of sides)
-        for (let j = 0; j < (track ? 7 : 1); j++)
-          box(
-            a,
-            track ? led : rim,
-            1.04,
-            0.052,
-            0.23,
-            s * 0.39,
-            0.09,
-            track ? j * 2.6 - 7.8 : 0,
-            0.025,
-          ).rotation.y = -s * 0.61
+      continue
+    plant(x, z, y < 1.75 ? 0 : Math.floor(5 * rng()), 0.77 + rng() * 0.95)
+  }
+  const plants = new T.Group()
+  for (let s of sides) post(plants, leaf, 0.11, 0.42, s * 0.08, 0.18, 0, 0).rotation.z = -s * 0.48
+  for (let k = 0; k < 5; k++)
+    oval(plants, white, Math.cos(k * 1.26) * 0.139, 0.49 + Math.sin(k * 1.26) * 0.139, 0, 0.105)
+  oval(plants, sunny, 0, 0.49, 0.074, 0.12)
+  batch(plants)
+  const flowers = []
+  for (const s of sides)
+    for (let i = 0; i < 32; i++) {
+      const x = (3.7 + rng() * 4) * s,
+        z = rng() * 17 - 3
+      if (Math.hypot(x, z) > 8.1) flowers.push([x, z])
     }
-    if (kind === 'crumble') {
-      for (let i = 0; i < 4; i++)
-        box(a, bronze, 0.085, 0.04, 1.14, i % 2 ? 0.14 : -0.14, 0.074, i - 0.15 - 1.32).rotation.y =
-          i % 2 ? 0.48 : -0.48
+  for (let i = 0; i < 1300; i++) {
+    const x = rng() * 244 - 122,
+      z = rng() * 244 - 122
+    if (ground(x, z) > 1.4 && !pathpoints.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) flowers.push([x, z])
+  }
+  for (const part of plants.children) {
+    const inst = new T.InstancedMesh(part.geometry, part.material, flowers.length)
+    const obj = new T.Object3D()
+    flowers.forEach(([x, z], i) => {
+      obj.position.set(x, ground(x, z), z)
+      obj.rotation.y = Math.sin(i) * 0.75
+      obj.scale.setScalar(0.5 + (i % 13) * 0.069)
+      obj.updateMatrix()
+      inst.setMatrixAt(i, obj.matrix)
+      if (part.material === white) inst.setColorAt(i, new T.Color([0xff5783, 0xffbd09, 0xffffff][i % 3]))
+    })
+    scene.add(inst)
+  }
+  const mills = []
+  for (let i = 0; i < 14; i++) {
+    const r = regions[i],
+      x = r.x + 16,
+      z = r.z - 15,
+      y = ground(x, z)
+    if (y < 0 || i % 3 === 1) continue
+    const b = group(scene, x, y, z)
+    post(b, white, 1.8, 10, 0, 5, 0, 0.98)
+    post(b, coral, 1.68, 2.61, 0, 11, 0, 0)
+    for (const h of [1, 4, 7]) box(b, teal, 0.64, 1.13, 0.31, 0, h, 1.71 - h * 0.07, 0.12)
+    batch(b)
+    const rot = group(b, 0, 9.59, 2)
+    for (let j = 0; j < 4; j++) {
+      const blade = group(rot)
+      blade.rotation.z = (j * pi) / 2
+      box(blade, wood, 0.21, 5.9, 0.17, 0, 3, 0)
+      box(blade, cream, 1, 4.58, 0.2, 0.37, 3.66, 0, 0.09)
+      box(blade, coral, 1.04, 0.6, 0.26, 0.37, 5.64, 0, 0.08)
     }
-    if ([2, 3, 6, 8, 9, 10, 11, 12].includes(ch)) {
-      const mat = [null, null, ice, lilac, null, null, orange, null, sunny, mint, blue, purple, teal][ch]
-      for (const s of sides) {
-        box(a, mat, 0.21, 0.4, d - 0.1, s * (w / 2 - 0.1), -0.36, 0, 0.08)
-        for (let i = -1; i <= 1; i++)
-          box(a, ch === 6 ? gold : led, 0.44, 0.18, 0.17, i * w * 0.26, -0.35, (s * d) / 2, 0.053)
+    oval(rot, sunny, 0, 0, 0.13, 0.58)
+    batch(rot)
+    mills.push(rot)
+    obstacles.push({ x, z, r: 2.2, top: y + 11 })
+  }
+  return (p, t, camera) => {
+    for (const m of mills) m.rotation.z = t * 0.48
+    for (const a of trees) {
+      const d = distance(a.position, p)
+      a.visible = d < 75 && (d > 21 || distance(a.position, camera) > 16)
+    }
+  }
+}
+
+function counter(parent, x, y, z, w, h) {
+  const map = texture(() => {}, 512, Math.round((512 * h) / w))
+  map.anisotropy = 4
+  const ctx = map.image.getContext('2d')
+  add(
+    parent,
+    new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, transparent: true })),
+    x,
+    y,
+    z,
+  )
+  let last
+  return (s, c = '#fff8ca') => {
+    if (last === s) return
+    last = s
+    const { width, height } = map.image
+    ctx.clearRect(0, 0, width, height)
+    if (s === '') {
+      map.needsUpdate = true
+      return
+    }
+    ctx.fillStyle = '#112949'
+    ctx.beginPath()
+    ctx.roundRect(0, 0, width, height, height * 0.34)
+    ctx.fill()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '900 ' + height * 0.7 + 'px Arial'
+    ctx.fillStyle = c
+    ctx.fillText(s, width / 2, height * 0.554, width * 0.9)
+    map.needsUpdate = true
+  }
+}
+function bank(scene, game, obstacles) {
+  const root = group(scene, 0, regions[0].y, 0),
+    base = group(root)
+  const rows = []
+  for (const s of sides) {
+    const x = s * 6.62,
+      m = s < 0 ? coral : teal
+    obstacles.push({ x, z: -2, r: 2.29, top: 10.6 })
+    const house = group(base, x, 0, -2)
+    post(house, white, 2.17, 0.51, 0, 0.25, 0)
+    post(house, m, 1.98, 0.29, 0, 0.57, 0)
+    for (let j = 0; j < 4; j++) {
+      const dx = Math.sin((j * pi) / 2 + pi / 4) * 1.7,
+        dz = Math.cos((j * pi) / 2 + pi / 4) * 1.7
+      post(house, m, 0.142, 4.53, dx, 2.82, dz)
+      post(house, cream, 0.232, 0.3, dx, 4.9, dz)
+    }
+    post(house, white, 2.31, 0.32, 0, 5.16, 0)
+    post(house, m, 2.37, 0.25, 0, 5.36, 0)
+    oval(house, m, 0, 5.46, 0, 2.12, 1.51, 2.12)
+    post(house, cream, 0.065, 1.44, 0, 7.32, 0)
+    oval(house, sunny, 0, 8.06, 0, 0.16)
+    box(house, m, 1.41, 0.75, 0.12, 0.69, 7.58, 0, 0.055)
+    box(house, white, 4.55, 1.62, 0.56, 0, 5.41, 2.64, 0.27)
+    sign(house, s < 0 ? 'ALICE' : 'BOB', 0, 5.46, 2.95, 3.83, 1.09, '#132d4b')
+    const display = counter(root, x, 1.41, 0.31, 3.47, 1.35)
+    const pile = []
+    for (let j = 0; j < 10; j++) {
+      const stack = group(root, x, 1.32 + j * 0.36, -2)
+      post(stack, orange, 1.14, 0.35, 0, 0, 0)
+      post(stack, sunny, 1.17, 0.289, 0, 0.022, 0)
+      post(stack, cream, 1.155, 0.042, 0, 0.148, 0)
+      batch(stack)
+      pile.push(stack)
+    }
+    rows.push({ pile, display })
+    bot(base, x * 0.57, 2.44, m)
+    for (let j = 0; j < 4; j++) {
+      post(base, navy, 0.082, 1.31, (3.6 + j * 1.81) * s, 0.66, -5.48)
+      oval(base, neon, (3.6 + j * 1.81) * s, 1.38, -5.48, 0.19)
+      if (j < 3) box(base, white, 1.88, 0.13, 0.17, (4.51 + j * 1.81) * s, 0.96, -5.48)
+    }
+  }
+  const wire = cable(
+    base,
+    cream,
+    [
+      [-6.62, 5, -2],
+      [0, 7.15, -2],
+      [6.62, 5, -2],
+    ],
+    0.097,
+  )
+  for (let i = 1; i <= 15; i++) {
+    const q = wire.getPoint(i / 16)
+    oval(base, i % 2 ? gold : neon, q.x, q.y, q.z, 0.152)
+  }
+  const pieces = []
+  for (let i = 0; i < 3; i++) {
+    const c = coin()
+    c.scale.setScalar(1.74)
+    root.add(c)
+    pieces.push(c)
+  }
+  const bridge = []
+  for (let i = 0; i < 23; i++) {
+    const segment = group(root, 0, 0, -6.5 - i)
+    box(segment, wood, 7.02, 0.42, 0.99, 0, -0.27, 0, 0.11)
+    box(segment, cream, 6.95, 0.143, 0.952, 0, -0.085, 0, 0.053)
+    for (const s of sides) {
+      box(segment, jade, 0.23, 0.59, 1, s * 3.41, 0.25, 0, 0.07)
+      if (i % 3 === 0) {
+        post(segment, teal, 0.16, 1.36, s * 3.41, 0.68, 0)
+        oval(segment, neon, 3.41 * s, 1.39, 0, 0.2)
       }
     }
-    if (kind === 'sweep')
-      for (const s of sides) box(a, red, 0.29, 0.48, d - 0.5, (w / 2 - 0.25) * s, 0.31, 0, 0.13)
-    if (kind === 'spring') {
-      for (let i = 0; i < 4; i++)
-        hoop(a, i % 2 ? pink : white, 1.48 - i * 0.28, 0.184, 0, 0.15, 0).rotation.x = pi / 2
-    }
-    if (kind === 'shuttle' || kind === 'orbit') {
-      for (const s of sides) post(a, led, 0.49, 0.38, s * 1.32, -1.71, 0)
-    }
+    batch(segment)
+    bridge.push(segment)
   }
-  if (kind === 'hub') {
-    for (const s of sides) {
-      for (const j of [-1, 1]) box(a, tile, 6.36, 0.105, 3.79, s * 3.2, 0.011, j * 4, 0.05)
-      box(a, tile, 4.16, 0.125, 10.5, 0, 0.043, s * 5.25, 0.06)
-      bot(a, s * 3.94, 0, trim)
-    }
-  }
-  if (kind === 'satellite') {
-    post(a, trim, 1.75, 0.2, 0, 0.13, 0)
-    hoop(a, neon, 1.6, 0.104, 0, 0.25, 0).rotation.x = pi / 2
-  }
-  if (kind === 'fast') {
-    for (let j = -2; j <= 2; j++)
-      for (const s of sides)
-        box(a, teal, 1.62, 0.056, 0.41, 0.61 * s, 0.14, j * 1.4, 0.025).rotation.y = -s * 0.53
-  }
-  if (p.target) {
-    const z = p.target.z - p.z
-    post(a, navy, 1.91, 0.24, 0, 0.11, z)
-    hoop(a, neon, 1.79, 0.09, 0, 0.25, z).rotation.x = pi / 2
-    post(a, sunny, 1.66, 0.2, 0, 0.19, z)
-    for (const s of sides) box(a, white, 1.32, 0.05, 0.29, s * 0.49, 0.314, z, 0.02).rotation.y = -s * 0.58
-  }
-  root.movers = landmark(a, p, ch)
-  for (const { m } of root.movers) a.remove(m)
-  batch(a)
-  for (const { m } of root.movers) {
-    a.add(m)
-    batch(m)
-  }
-  a.traverse((o) => {
+  batch(base)
+  base.traverse((o) => {
     if (o.isMesh) o.castShadow = o.receiveShadow = true
   })
-  if (kind === 'satellite') {
-    const gem = group(root, 0, 1.4, 0)
-    box(gem, trim, 1, 1, 1, 0, 0, 0, 0.19)
-    box(gem, neon, 1.09, 0.24, 1.09, 0, 0, 0, 0.085)
-    hoop(gem, gold, 1.05, 0.079, 0, 0, 0)
-    root.gem = gem
+  return (t) => {
+    const state = game.zones[0],
+      dt = state.done ? t - state.time : -1
+    root.visible = true
+    let arrived = 0
+    pieces.forEach((piece, i) => {
+      const f = clamp((dt - i * 0.37) / 1.16)
+      piece.visible = f > 0 && f < 1
+      if (f === 1) arrived++
+      piece.position.set(-5.74 + 11.48 * f, 3.57 * (1 - f) + 2.62 * f + 3.44 * Math.sin(pi * f), 0.53)
+      piece.rotation.y = t * 5
+    })
+    rows.forEach(({ pile, display }, i) => {
+      const count = i ? 2 + arrived : 10 - arrived
+      pile.forEach((piece, j) => (piece.visible = j < count))
+      display('$' + count * 10)
+    })
+    bridge.forEach((segment, j) => {
+      const f = smooth(1.43 + j * 0.035, 2.28 + j * 0.035, dt)
+      segment.visible = f > 0
+      segment.position.y = 1.24 * Math.sin(((j + 0.5) * pi) / 23) - (1 - f) * 4.2
+      segment.rotation.z = (1 - f) * 0.88
+    })
   }
-  if (kind === 'sweep') {
-    const laser = group(root, 0, 0.5, 0)
-    box(laser, beam, w, 0.23, 0.19, 0, 0, 0, 0.09)
-    for (const s of sides) oval(laser, red, s * (w / 2 - 0.19), 0, 0, 0.42)
-    root.laser = laser
-  }
-  if (p.target) {
-    const pulse = hoop(root, led, 1.92, 0.066, 0, 0.33, p.target.z - p.z)
-    pulse.rotation.x = pi / 2
-    root.pulse = pulse
-  }
-  return root
 }
-function beacon(stage) {
-  const a = group(stage)
-  post(a, navy, 7, 7, 0, -4, 0, 6)
-  post(a, jade, 6.6, 1.4, 0, -0.15, 0)
-  post(a, white, 4.68, 16, 0, 8, 0, 2.42)
-  for (let i = 0; i < 4; i++) {
-    post(a, i % 2 ? coral : teal, 4.8 - i * 0.57, 1.76, 0, 1.8 + i * 4, 0, 4.57 - i * 0.57)
-    box(a, navy, 0.75, 1.25, 0.25, 0, 3.66 + i * 3.78, 4.22 - i * 0.53, 0.12)
+function object(a, o) {
+  const k = o.kind
+  if (k === 'letter') {
+    box(a, sunny, 2.24, 1.45, 0.43, 0, 0, 0, 0.18)
+    for (const s of sides)
+      box(a, cream, 1.31, 0.134, 0.128, 0.51 * s, 0.313, 0.215, 0.043).rotation.z = s * 0.57
+    disk(a, orange, 0.43, 0.19, 0, -0.069, 0.257)
+    sign(a, '$', 0, -0.069, 0.362, 0.66, 0.72, 'white')
+  } else if (k === 'key') {
+    hoop(a, sunny, 0.65, 0.187, -0.61, 0, 0)
+    box(a, sunny, 1.55, 0.25, 0.26, 0.6, 0, 0, 0.067)
+    for (const x of [0.8, 1.27]) box(a, sunny, 0.22, 0.56, 0.24, x, -0.24, 0, 0.042)
+  } else if (k === 'gear') {
+    for (let i = 0; i < 9; i++) {
+      const part = group(a)
+      part.rotation.z = (i * 2 * pi) / 9
+      box(part, orange, 0.58, 0.82, 0.76, 0, 1.42, 0, 0.13)
+    }
+    disk(a, bronze, 1.42, 0.69, 0, 0, 0)
+    disk(a, sunny, 1.28, 0.76, 0, 0, 0)
+    disk(a, black, 0.99, 0.79, 0, 0, 0)
+    sign(a, '⟳', 0, 0, 0.42, 1.89, 1.85, '#ffcf57')
+  } else if (['race', 'halo', 'heavy', 'weak', 'lock', 'falseLock'].includes(k)) {
+    const flatRing = k === 'halo'
+    const ring = group(a)
+    if (flatRing) ring.rotation.x = pi / 2
+    hoop(ring, k === 'falseLock' ? red : orange, 2.45, 0.29, 0, 0, 0)
+    hoop(ring, neon, 2.25, 0.085, 0, 0, 0.147)
+    for (let j = 0; j < 12; j++)
+      oval(ring, white, Math.cos((j * pi) / 6) * 2.45, Math.sin((j * pi) / 6) * 2.45, 0.24, 0.12)
+  } else if (k === 'friend' || k === 'recipient') {
+    bot(a, 0, 0, k === 'friend' ? purple : coral)
+    a.scale.setScalar(1.26)
+  } else if (k === 'piece' || k === 'fruit') {
+    disk(a, orange, 0.98, 0.35, 0, 0, 0)
+    disk(a, sunny, 0.88, 0.4, 0, 0, 0)
+    hoop(a, cream, 0.78, 0.072, 0, 0, 0.21)
+    sign(a, '₿', 0, 0, 0.24, 1.03, 1.34, 'white')
+  } else if (k === 'basket') {
+    post(a, wood, 1.14, 1.48, 0, 0, 0, 1.51)
+    for (const y of [-0.57, 0.51]) post(a, sunny, 1.4 + y * 0.23, 0.18, 0, y, 0)
+  } else if (k === 'relay' || k === 'lamp') {
+    post(a, white, 0.71, 1.2, 0, -0.6, 0, 0.39)
+    oval(a, teal, 0, 0.34, 0, 0.84)
+    for (let j = 0; j < 3; j++)
+      hoop(a, neon, 0.83 + j * 0.31, 0.053, 0, 0.98 + j * 0.31, 0).rotation.x = pi / 2
+  } else {
+    box(a, k === 'bit' ? navy : purple, 1.85, 1.85, 1.85, 0, 0, 0, 0.22)
+    for (const s of sides) box(a, led, 1.91, 0.123, 1.91, 0, s * 0.68, 0, 0.053)
+    if (k === 'bit') sign(a, '⟳', 0, 0, 0.954, 1.44, 1.48, '#ffdb69')
   }
-  post(a, navy, 3.85, 1, 0, 16, 0)
-  post(a, cream, 3.99, 0.3, 0, 16.6, 0)
-  post(a, teal, 3.83, 3, 0, 22, 0, 0)
-  for (let i = 0; i < 8; i++)
-    post(a, navy, 0.14, 4, 3.1 * Math.sin((i * pi) / 4), 18.61, 3.1 * Math.cos((i * pi) / 4))
   batch(a)
-  const light = group(a, 0, 18.5, 0)
-  oval(light, neon, 0, 0, 0, 1.88)
-  glow(light, 0xffcb32, 16, 0, 0, 0, 1)
-  const ray = post(light, flat(0xffed97), 0.7, 46, 23, 0, 0, 3.24)
-  ray.material.transparent = true
-  ray.material.opacity = 0.41
-  ray.material.depthWrite = false
-  ray.rotation.z = -pi / 2
-  return (goal, t, active) => {
-    a.visible = !!goal
-    if (!goal) return
-    a.position.set(goal.x + 10, goal.y - 2, goal.z - 16)
-    light.visible = active
-    light.rotation.y = t
+}
+function tasks(scene, game) {
+  const anchors = props.map((o) => {
+    const root = group(scene, o.x, o.y, o.z)
+    const obj = group(root)
+    object(obj, o)
+    const label = o.label
+      ? group(
+          root,
+          0,
+          ['weak', 'heavy', 'falseLock', 'lock'].includes(o.kind) ? 2.97 : o.kind === 'halo' ? 0 : 1.8,
+          0,
+        )
+      : null
+    if (label) {
+      const w = Math.max(1.43, o.label.length * 0.44 + 0.92)
+      box(label, navy, w, 1.02, 0.21, 0, 0, 0, 0.1)
+      sign(label, o.label, 0, 0, 0.12, w - 0.16, 0.86, '#fff8c7')
+    }
+    const arrow = group(root, 0, label ? 2.92 : 2.19, 0)
+    post(arrow, neon, 0, 0.67, 0, 0, 0, 0.465)
+    post(arrow, orange, 0, 0.66, 0, -0.19, 0, 0.43)
+    const shine = glow(root, 0xffb448, 4.9, 0, 0, 0.38, 0.53)
+    return { o, obj, label, arrow, shine, root }
+  })
+  return (p, t, yaw) => {
+    for (const { o, obj, label, arrow, shine, root } of anchors) {
+      const a = game.zones[o.zone],
+        live = game.live(o)
+      const carrying =
+        distance(regions[o.zone], p) < 27 &&
+        a.collected.has(o) &&
+        ['key', 'fruit', 'piece', 'friend', 'branch', 'leaf'].includes(o.kind) &&
+        !a.done
+      const fixed = [
+        'recipient',
+        'friend',
+        'lock',
+        'falseLock',
+        'basket',
+        'gear',
+        'relay',
+        'heavy',
+        'weak',
+        'lamp',
+      ].includes(o.kind)
+      root.visible =
+        carrying ||
+        (distance(o, p) < 58 &&
+          (live || fixed || (o.kind === 'fruit' && o.label === '0.2') || (o.kind === 'race' && !a.done)))
+      if (!root.visible) continue
+      if (carrying) {
+        const angle = t * 2 + items[o.zone].indexOf(o) * pi * 0.83
+        root.position.set(
+          p.x + 1.38 * Math.sin(angle),
+          p.y + 1.8 + 0.25 * Math.sin(angle * 2),
+          p.z + 1.38 * Math.cos(angle),
+        )
+      } else root.position.set(o.x, o.y + 0.115 * Math.sin(t * 2.6 + o.n), o.z)
+      root.scale.setScalar(carrying ? 0.48 : 1)
+      const gear = o.kind === 'gear'
+      if (gear) obj.rotation.z = t * (a.collected.has(o) || a.done ? 5 : 0.38)
+      else if (!['race', 'halo', 'heavy', 'weak', 'lock', 'falseLock'].includes(o.kind))
+        obj.rotation.y = yaw + 0.26 * Math.sin(1.5 * t)
+      if (label) {
+        label.rotation.y = yaw
+        label.visible = !carrying && distance(o, p) > 1.55
+      }
+      if (o.kind === 'bit') {
+        const pressed = 1 - smooth(1.45, 1.93, t - a.time)
+        root.position.y -= pressed * 2.54
+        label.visible = label.visible && !pressed
+      }
+      if (o.kind === 'fruit') label.position.z = 1.23
+      if (o.kind === 'halo') {
+        label.position.z = 2.3
+        label.position.x = 3.18
+      }
+      arrow.visible =
+        live &&
+        !(o.kind === 'bit' && t - a.time < 1.93) &&
+        !['halo', 'race', 'lock', 'falseLock', 'heavy', 'weak'].includes(o.kind)
+      arrow.position.y = (label ? 2.96 : 2.19) + 0.21 * Math.sin(t * 3.6)
+      shine.visible =
+        live &&
+        !(o.kind === 'bit' && t - a.time < 1.93) &&
+        !['halo', 'race', 'lock', 'falseLock'].includes(o.kind)
+    }
   }
 }
+function districts(scene, game, obstacles) {
+  const districts = regions.slice(1).map((r) => {
+    const area = group(scene, r.x, r.y, r.z)
+    const a = group(area),
+      state = game.zones[r.i],
+      list = items[r.i]
+    const tick = []
+    const barrier = (x, z, radius, height) =>
+      obstacles.push({ x: r.x + x, z: r.z + z, r: radius, top: r.y + height })
+    const position = (o) => [o.x - r.x, o.y - r.y, o.z - r.z]
+    const lamp = group(area, r.i === 1 ? -9 : 0, 0, -4)
+    const halo = hoop(lamp, led, 3, 0.09, 0, 0, 0)
+    halo.rotation.x = pi / 2
+    glow(lamp, 0xffdd46, 7, 0, 0, 0, 0.61)
+    const diamond = add(lamp, new T.Mesh(new T.OctahedronGeometry(0.91), sunny))
+    function wall(x, y, z, w, h) {
+      box(a, navy, w + 0.23, h + 0.22, 0.41, x, y, z - 0.24, 0.17)
+      return counter(area, x, y, z, w, h)
+    }
+    function online(x, y, z, rad = 0.5) {
+      const m = oval(area, led, x, y, z, rad)
+      tick.push(() => (m.visible = state.done))
+    }
+    function loom(from, to, i, lit) {
+      const [x, y, z] = from,
+        [u, v, w] = to
+      const c = cable(a, steel, [from, [(x + u) / 2, (y + v) / 2 + 2, (z + w) / 2], to], 0.093)
+      const packet = oval(area, led, 0, 0, 0, 0.32)
+      tick.push((t) => {
+        packet.visible = lit()
+        packet.position.copy(c.getPoint((t * 0.73 + i * 0.24) % 1))
+      })
+    }
+    function cube(x, y, z, m = blue) {
+      box(a, m, 2.36, 2.36, 2.36, x, y, z, 0.23)
+      for (const s of sides) box(a, cream, 2.46, 0.16, 2.46, x, y + s * 0.65, z, 0.07)
+    }
+    switch (r.i) {
+      case 1: {
+        for (const s of sides) {
+          tower(a, s * 9, -0.6, -6, 12, teal)
+          barrier(s * 9, -6, 2.53, 16)
+          box(a, water, 3.66, 11, 0.91, s * 6.12, 5.34, -4.5)
+          for (let j = 0; j < 9; j++) {
+            const drop = box(
+              area,
+              foam,
+              0.135,
+              1 + 0.3 * (j % 3),
+              0.21,
+              s * 6.12 + Math.sin(j * 2.41) * 1.65,
+              4,
+              -4.01,
+            )
+            tick.push((t) => (drop.position.y = 11 - ((t * 7 + j * 1.76) % 11)))
+          }
+        }
+        box(a, navy, 9.6, 8.76, 1.72, 0, 4.18, -5, 0.58)
+        for (const x of [-3, 0, 3]) barrier(x, -5, 2, 8.56)
+        const word = wall(0, 9.48, -4.17, 6.44, 1.88)
+        const hashes = ['hello', 'Hello'].map((name) => compute(name))
+        const panels = Array.from({ length: 64 }, (_, i) =>
+          box(
+            area,
+            teal,
+            0.895,
+            0.895,
+            0.42,
+            ((i % 8) - 3.5) * 1.02,
+            7.73 - Math.floor(i / 8) * 1.02,
+            -4.02,
+            0.106,
+          ),
+        )
+        tick.push((t, dt) => {
+          const k = state.flip ? 1 : 0
+          word(k ? 'Hello' : 'hello')
+          panels.forEach((b, i) => {
+            const target = dt > 0.012 * i ? k : 1 - k
+            const n = parseInt(hashes[target][i], 16)
+            b.material = [
+              mint,
+              blue,
+              pink,
+              sunny,
+              aqua,
+              teal,
+              orange,
+              lilac,
+              ice,
+              purple,
+              red,
+              cream,
+              greenLight,
+              navy,
+              coral,
+              white,
+            ][n]
+            b.position.z = -4 + 0.31 * Math.sin(clamp((dt - i * 0.012) * 2) * pi)
+          })
+        })
+        break
+      }
+      case 2: {
+        const sphere = group(area, 0, 7, -7)
+        oval(sphere, purple, 0, 0, 0, 2.37)
+        for (let i = 0; i < 3; i++) {
+          const orbit = group(sphere)
+          orbit.rotation.set(i * 1.05, 0.43 * i, 0)
+          hoop(orbit, i ? lilac : aqua, 3.64, 0.086, 0, 0, 0)
+          oval(orbit, sunny, 3.65, 0, 0, 0.44)
+        }
+        batch(sphere)
+        const door = group(area, 5, 0, -2)
+        for (const x of [4, 6])
+          obstacles.push({ x: r.x + x, z: r.z - 2, r: 1.15, top: r.y + 4.67, gate: state })
+        for (const s of sides) box(door, teal, 2.12, 4.77, 0.31, s * 1.1, 2.19, 0, 0.15)
+        const verdict = wall(0, 3, -5.8, 4.9, 1.66)
+        tick.push((t, dt) => {
+          door.position.y = state.done ? -5 * smooth(0, 0.71, dt) : 0
+          sphere.rotation.y = t * 0.54
+          verdict(
+            state.done
+              ? compute('verify')
+              : t - state.fail < 2
+                ? compute('tamper')
+                : state.collected.size
+                  ? '✓  /  ×'
+                  : 'P = dG',
+          )
+        })
+        break
+      }
+      case 3: {
+        for (const o of list.slice(0, 3)) {
+          const [x, , z] = position(o)
+          crown(a, x, z - 3.55, leaf, 1.38)
+          barrier(x, z - 3.55, 0.76, 4)
+        }
+        const change = wall(0, 4.83, -4.22, 10.25, 1.65)
+        const money = [-3.2, 3.2].map((x, i) => {
+          bot(a, x, -4, i ? teal : orange)
+          const m = coin()
+          area.add(m)
+          return m
+        })
+        tick.push((t, dt) => {
+          const n = state.collected.size,
+            amount = n === 1 ? [...state.collected][0].label : n === 2 ? '0.8' : '0'
+          change(state.done ? '0.7 + 0.09999 + 0.00001' : amount + '   →   0.7')
+          money.forEach((o, i) => {
+            const f = smooth(0, 1.25, dt)
+            o.visible = state.done
+            o.position.set((i ? 3.2 : -3.2) * f, 1.42 + f + 3 * Math.sin(f * pi), -2 - f * 2)
+            o.scale.setScalar(i ? 1.45 : 2.5)
+          })
+        })
+        break
+      }
+      case 4: {
+        const result = wall(0, 6, -6, 7.8, 1.65)
+        const payment = coin()
+        area.add(payment)
+        const rejected = group(area)
+        for (const s of sides) box(rejected, red, 3, 0.52, 0.55, 0, 0, 0, 0.14).rotation.z = (s * pi) / 4
+        tick.push((t, dt) => {
+          payment.visible = rejected.visible = state.done
+          const f = smooth(0, 1, dt),
+            side = state.choice === 1 ? -1 : 1
+          payment.position.set(side * 7 * f, 2.8 + Math.sin(pi * f) * 3, 5 - 8 * f)
+          payment.rotation.y = t * 2.7
+          payment.scale.setScalar(1.98)
+          rejected.position.set(-side * 7, 2, -2)
+          rejected.scale.setScalar(f)
+        })
+        for (let i = 1; i < 3; i++) {
+          loom(position(list[0]), position(list[i]), 0, () => !state.done || i === state.choice)
+          const mark = wall(i === 1 ? -7 : 7, 3.33, -3, 2, 1.44)
+          tick.push(() =>
+            mark(
+              !state.done ? '?' : state.choice === i ? '✓' : '×',
+              state.choice === i ? '#84ffe1' : '#ff876c',
+            ),
+          )
+        }
+        tick.push(() => result(state.done ? '1 BTC  →  ' + (state.choice === 1 ? 'Alice' : 'Bob') : '1 BTC'))
+        break
+      }
+      case 5: {
+        for (const x of [-11, -8, 8, 11]) {
+          post(a, steel, 2.21, 10, x, 5, -7, 1.48)
+          for (let i = 0; i < 6; i++) post(a, orange, 2 - i * 0.059, 0.28, x, 4 + i, -7)
+          barrier(x, -7, 2.47, 10)
+          for (let j = 0; j < 3; j++) {
+            const spark = oval(area, neon, 0, 0, 0, 0.32)
+            tick.push((t) => {
+              spark.visible = state.collected.size > 0 || state.done
+              spark.position.set(x + Math.sin(t * 3 + j), 10 + ((t * 4 + j * 3) % 8), -7 + Math.cos(t * 3))
+            })
+          }
+        }
+        const hash = wall(0, 6, -7, 12.33, 2.55)
+        const block = group(area, 0, 1.74, -7)
+        box(block, bronze, 3.3, 3.3, 3.3, 0, 0, 0, 0.34)
+        for (const s of sides) box(block, neon, 3.39, 0.27, 3.39, 0, s * 0.93, 0, 0.12)
+        const winning = compute('mine').split('•')[1].trim()
+        tick.push((t, dt) => {
+          const finished = state.done && dt > 1.6
+          const value = Math.floor(state.collected.size ? t * 14 : 0)
+          hash(finished ? winning : computeTrial(value))
+          block.visible = finished
+          block.position.y = 1.92 + Math.sin(t) * 0.32
+          block.rotation.y = t * 0.92
+        })
+        break
+      }
+      case 6: {
+        for (const s of sides) {
+          const count = s < 0 ? 5 : 4
+          const side = group(area)
+          for (let n = 0; n < count; n++) {
+            const b = group(side, s * (2.6 + 1.72 * n), 1.51 + n, -5.7 - n * 2.6)
+            box(b, s < 0 ? coral : blue, 2.48, 2.48, 2.48, 0, 0, 0, 0.22)
+            sign(b, s < 0 ? '10' : '20', 0, 0, 1.25, 2.1, 1.43, 'white')
+            online(b.position.x, b.position.y + 1.46, b.position.z, 0.24)
+          }
+          const total = wall(s * 7, 5, -3.9, 3, 1.57)
+          tick.push((t, dt) => {
+            total(s < 0 ? '50' : '80')
+            side.position.y = state.done ? smooth(0, 1.25, dt) * (s < 0 ? -9 : 2) : 0
+          })
+        }
+        break
+      }
+      case 7: {
+        const dial = group(area, 0, 5, -4.6)
+        box(dial, navy, 7.13, 2.35, 0.41, 0, 0, -0.24, 0.17)
+        const display = counter(dial, 0, 0, 0, 6.9, 2.13)
+        const pile = []
+        for (let i = 0; i < 16; i++)
+          pile.push(post(area, i % 2 ? orange : sunny, 1.91, 0.84, -5, 0.5 + i * 0.89, -3))
+        tick.push((t, dt) => {
+          const n = state.done ? 4 : state.collected.size
+          dial.position.y = 5 + (state.done ? 14 * (1 - smooth(0.42, 2.3, dt)) : n * 3.52)
+          display(50 / 2 ** n + ' BTC')
+          pile.forEach((o, i) => (o.visible = i < 16 / 2 ** n))
+        })
+        break
+      }
+      case 8: {
+        for (let j = 0; j < 3; j++)
+          for (let k = 0; k < 2 ** j; k++) {
+            const x = ((k - (2 ** j - 1) * 0.5) * 20) / 2 ** j,
+              y = 10 - j * 3.76
+            cube(x, y, -6, j ? jade : sunny)
+            if (j)
+              loom(
+                [x, y, -6],
+                [x + ((k % 2 ? -1 : 1) * 10) / 2 ** j, y + 3.76, -6],
+                k,
+                () => state.done || (j === 2 && k < 2 && state.collected.size > 0),
+              )
+          }
+        const root = wall(0, 12.55, -6, 8.21, 1.42)
+        tick.push(() => root(state.done ? compute('root') : state.collected.size ? compute('pair') : 'H0'))
+        break
+      }
+      case 9: {
+        for (let i = 0; i < 4; i++) {
+          const o = list[i],
+            b = list[(i + 1) % 4]
+          loom(position(o), position(b), i, () => state.done || state.collected.has(o))
+          const [u, , z] = position(o),
+            x = i === 0 ? -5 : u
+          tower(a, x * 1.55, -0.45, z * 1.55, 6 + i * 1.42, blue)
+          barrier(x * 1.55, z * 1.55, 2.45, 11)
+          const roof = oval(area, led, x * 1.55, 10 + i * 1.42, z * 1.55, 0.86)
+          tick.push(() => (roof.visible = state.collected.has(o) || state.done))
+        }
+        break
+      }
+      case 10: {
+        for (const s of sides) {
+          tower(a, s * 4.1, -0.5, 0, 7, lilac)
+          barrier(s * 4.1, 0, 2.28, 9)
+        }
+        const door = group(area)
+        for (const x of [-1.6, 0, 1.6])
+          obstacles.push({ x: r.x + x, z: r.z, r: 1.1, top: r.y + 5, gate: state })
+        for (let i = 0; i < 8; i++) post(door, purple, 0.188, 5, (i - 3.5) * 0.59, 2.5, 0)
+        const tally = wall(0, 5.9, 0, 5.4, 1.65)
+        tick.push((t, dt) => {
+          tally((state.done ? 2 : state.collected.size) + ' / 2   ' + (state.done ? '✓' : ''))
+          door.position.y = state.done ? -5.6 * smooth(0, 0.95, dt) : 0
+        })
+        break
+      }
+      case 11: {
+        for (let i = 0; i < list.length; i++) {
+          const [x, y, z] = position(list[i])
+          const meter = counter(area, x, y + 3.54, z, 5.77, 1.28)
+          tick.push(() => {
+            const n = state.done ? 6 : state.collected.size
+            meter(
+              i !== n && !(n === 6 && i === 5)
+                ? ''
+                : n >= 6
+                  ? '0.6  ⇄  0.4'
+                  : n >= 3
+                    ? '0.5  ⇄  0.5'
+                    : '0.7  ⇄  0.3',
+            )
+          })
+        }
+        break
+      }
+      case 12: {
+        const towerTop = group(area, 0, 15, -4)
+        post(a, white, 3.96, 13, 0, 6.43, -4, 2.16)
+        barrier(0, -4, 4.52, 20)
+        for (let i = 0; i < 3; i++) post(a, coral, 3.76 - i * 0.55, 1.6, 0, i * 4 + 2.3, -4, 3.57 - i * 0.55)
+        post(a, navy, 3.54, 0.66, 0, 13, -4)
+        post(a, coral, 3.82, 3, 0, 18.8, -4, 0)
+        oval(towerTop, neon, 0, 0, 0, 2)
+        glow(towerTop, 0xffd842, 19, 0, 0, 0, 1)
+        const ray = post(towerTop, flat(0xffeda3), 0.83, 74, 37, 0, 0, 5)
+        ray.rotation.z = -pi / 2
+        ray.material.transparent = true
+        ray.material.opacity = 0.4
+        ray.material.depthWrite = false
+        for (let i = 0; i < 4; i++) {
+          const lens = disk(area, led, 0.57, 0.29, (i - 1.5) * 1.44, 5.88, -0.32)
+          sign(area, String(beacons[i] + 1), lens.position.x, 5.88, -0.15, 0.59, 0.72, 'white')
+          tick.push(() => (lens.material = game.zones[beacons[i]].done ? led : navy))
+        }
+        tick.push((t) => {
+          towerTop.visible = state.done
+          towerTop.rotation.y = t * 0.77
+        })
+        break
+      }
+      case 13: {
+        for (let j = 0; j < 3; j++) cube((j - 1) * 5, 3, -5, teal)
+        for (let j = 0; j < 2; j++) {
+          const link = box(area, beam, 3, 0.28, 0.38, j * 5 - 2.5, 3, -5)
+          tick.push(() => (link.material = state.done || state.collected.size > j ? led : beam))
+        }
+        const check = wall(0, 5.61, -5, 5.92, 1.8)
+        tick.push(() =>
+          check(compute(state.done ? 'fixedLab' : state.collected.size ? 'partialLab' : 'editLab')),
+        )
+      }
+    }
+    batch(a)
+    a.traverse((o) => {
+      if (o.isMesh) o.castShadow = o.receiveShadow = true
+    })
+    return {
+      area,
+      r,
+      update(t) {
+        const dt = t - state.time
+        lamp.visible = state.done
+        lamp.position.y = (r.i === 1 ? 16.3 : r.i === 8 ? 15 : 8.1) + Math.sin(t * 2) * 0.39
+        diamond.rotation.y = t * 1.5
+        halo.scale.setScalar(0.8 + 0.21 * Math.sin(t * 3))
+        for (const fn of tick) fn(t, dt)
+      },
+    }
+  })
+  return (p, t) => {
+    for (const m of districts) {
+      m.area.visible = distance(m.r, p) < (m.r.i === 12 ? 160 : 110)
+      if (m.area.visible) m.update(t)
+    }
+  }
+}
+const greenLight = flat(0xbdff87)
 function guide(scene) {
   const a = group(scene)
   oval(a, teal, 0, 0, 0, 0.37, 0.37, 0.33)
@@ -883,13 +1255,13 @@ function guide(scene) {
   glow(a, 0x5ffff1, 1.96, 0, 0, 0, 0.4)
   return a
 }
-export function scene(canvas) {
+export function scene(canvas, game) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const stage = new T.Scene(),
     cam = new T.PerspectiveCamera(52, 1, 0.09, 275)
-  stage.fog = new T.FogExp2(0xb4ecff, 0.017)
+  stage.fog = new T.FogExp2(0xb4ecff, 0.012)
   const sun = add(stage, new T.DirectionalLight(0xffe1b0, 2.25), 9, 19, 8)
   stage.add(sun.target)
   sun.castShadow = true
@@ -914,23 +1286,6 @@ export function scene(canvas) {
   let seed = 734
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const sky = backdrop(stage, random)
-  const token = coin()
-  const shapeStar = new T.Shape()
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 0.25 : 0.5
-    shapeStar[i ? 'lineTo' : 'moveTo'](Math.sin((i * pi) / 5) * r, Math.cos((i * pi) / 5) * r)
-  }
-  shapeStar.closePath()
-  const star = new T.Mesh(
-    new T.ExtrudeGeometry(shapeStar, {
-      depth: 0.09,
-      bevelSegments: 2,
-      bevelThickness: 0.044,
-      bevelSize: 0.042,
-    }),
-    sunny,
-  )
-
   const view = { yaw: 0, pitch: 0 }
   const flecks = Array.from({ length: 68 }, (_, i) => {
     const mesh = box(stage, [neon, sunny, aqua, white][i % 4], 0.104, 0.104, 0.104, 0, 0, 0)
@@ -953,204 +1308,298 @@ export function scene(canvas) {
       })
     }
   }
-  const luma = guide(stage),
-    lamp = beacon(stage)
-  const transfer = group(stage)
-  for (let i = 0; i < 3; i++) {
-    const piece = token.clone()
-    piece.scale.setScalar(0.79)
-    transfer.add(piece)
+  const obstacles = []
+  const island = islandTerrain(stage, random)
+  const flora = landscape(stage, random, obstacles)
+  const town = bank(stage, game, obstacles)
+  const updateDistricts = districts(stage, game, obstacles)
+  const updateTasks = tasks(stage, game)
+  const luma = guide(stage)
+  const wings = []
+  const board = group(hero, 0, 0, 0)
+  box(board, navy, 1.17, 0.14, 2.09, 0, 0.04, 0, 0.07)
+  box(board, orange, 1.23, 0.08, 1.84, 0, 0.12, 0, 0.04)
+  for (const s of sides) {
+    const arm = group(hero, s * 0.27, 0.65, -0.13)
+    box(arm, white, 0.38, 0.23, 1.94, s * 0.08, 0, -0.42, 0.1).rotation.y = s * 0.34
+    box(arm, orange, 0.38, 0.25, 0.44, s * 0.34, 0, -1.13, 0.1).rotation.y = s * 0.34
+    const jet = post(arm, led, 0.018, 1.39, s * 0.05, -1.22, 0, 0.152)
+    wings.push({ arm, jet, s })
+    box(board, aqua, 0.08, 0.09, 1.81, s * 0.56, 0.082, 0, 0.04)
   }
-  const bankRoot = group(stage)
-  bank(bankRoot)
-  batch(bankRoot)
-  const updateBank = scoreboard(bankRoot)
-  const loaded = new Map(),
-    point = new T.Vector3()
-  const petals = group(stage)
-  for (let i = 0; i < 150; i++) {
-    const o = box(
-      petals,
-      i % 2 ? neon : white,
-      0.063,
-      0.063,
-      0.063,
-      (random() - 0.5) * 52,
-      random() * 13 - 1,
-      (random() - 0.5) * 65,
-    )
-    o.rotation.x = random() * pi
+  batch(board)
+  const trail = Array.from({ length: 30 }, (_, i) => oval(stage, i % 2 ? neon : aqua, 0, 0, 0, 0.086))
+  let index = 0
+  const jets = game.springs.map((s) => {
+    const a = group(stage, s.x, surface(s.x, s.z), s.z)
+    for (let k = 0; k < 6; k++) hoop(a, k % 2 ? neon : aqua, 1.5, 0.062, 0, k * 0.5, 0).rotation.x = pi / 2
+    return a
+  })
+  const prize = new T.Shape()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.22 : 0.47
+    prize[i ? 'lineTo' : 'moveTo'](Math.sin((i * pi) / 5) * r, Math.cos((i * pi) / 5) * r)
   }
-  batch(petals)
-  let focus = 0,
-    zoom = 0,
-    bankTime = -1,
-    pivot = 0
+  prize.closePath()
+  const geom = new T.ExtrudeGeometry(prize, {
+    depth: 0.12,
+    bevelThickness: 0.047,
+    bevelSize: 0.033,
+    bevelSegments: 2,
+  })
+  const stars = []
+  for (const path of roads) {
+    for (const [j, item] of path.entries()) {
+      if (![2, 4, 6, 8].includes(j) || distance(item, regions[0]) < 14) continue
+      const y = surface(item.x, item.z) + (j === 6 ? 5.3 : 1.15)
+      stars.push(add(stage, new T.Mesh(geom, sunny), item.x, y, item.z))
+    }
+  }
+  const currents = game.springs.map((jet) => {
+    const ribbon = group(stage)
+    const points = Array.from({ length: 41 }, (_, i) => {
+      const q = jet.path(i / 40)
+      return new T.Vector3(q.x, q.y - 0.14, q.z)
+    })
+    const curve = new T.CatmullRomCurve3(points)
+    add(ribbon, new T.Mesh(new T.TubeGeometry(curve, 56, 0.103, 6, false), aqua))
+    for (const [i, f] of [0.22, 0.41, 0.6, 0.79].entries()) {
+      const q = jet.path(f)
+      const ring = hoop(ribbon, teal, 3.98, 0.1, q.x, q.y + 1, q.z)
+      ring.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), curve.getTangent(f))
+      const star = jet.path(f, [0, 2.27, -2.27, 0][i])
+      stars.push(add(stage, new T.Mesh(geom, sunny), star.x, star.y + 1, star.z))
+    }
+    batch(ribbon)
+    return { ribbon, jet }
+  })
+  const routes = roads.map(([start, ...rest]) => {
+    const route = [start, ...rest],
+      end = route.at(-1)
+    const path = route.map((p) => new T.Vector3(p.x, surface(p.x, p.z) + 0.32, p.z))
+    const c = new T.CatmullRomCurve3(path)
+    const pulse = oval(stage, aqua, 0, 0, 0, 0.24)
+    glow(pulse, 0x42ffef, 7, 0, 0, 0)
+    const line = add(stage, new T.Mesh(new T.TubeGeometry(c, 60, 0.066, 5, false), led))
+    const from = regions.findIndex((a) => distance(a, start) < 0.01)
+    return { pulse, line, from, c }
+  })
+  // Approach from any side. A sphere cast keeps the chase camera outside
+  // scenery and the sampled relief keeps it above the hillside.
+  const target = new T.Vector3(),
+    position = new T.Vector3(),
+    temp = new T.Vector3()
+  let idle = 0,
+    focus = 0,
+    pivotX = 0,
+    pivotZ = 0,
+    flight = 0,
+    camRadius = 10
+  function reset(p) {
+    idle = 0
+    view.yaw = 0
+    view.pitch = 0
+    focus = p.y
+    pivotX = p.x
+    pivotZ = p.z
+    flight = 0
+  }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.55))
     renderer.setSize(w, h, false)
     cam.aspect = w / h
-    cam.fov = cam.aspect < 0.86 ? 66 : 54
+    cam.fov = cam.aspect < 0.85 ? 67 : 54
     cam.updateProjectionMatrix()
   }
   new ResizeObserver(resize).observe(canvas)
   resize()
-  const project = (pos) => {
-    point.set(pos.x, pos.y, pos.z).project(cam)
-    return {
-      x: ((point.x + 1) * canvas.clientWidth) / 2,
-      y: ((1 - point.y) * canvas.clientHeight) / 2,
-      behind: point.z > 1,
+  function draw(p, t, dt, waiting, got, earn) {
+    sky(p, t)
+    island.time.value = t
+    town(t)
+    updateDistricts(p, t)
+    updateTasks(p, t, view.yaw)
+    move(p, t, waiting)
+    const speed = Math.hypot(p.vx, p.vz),
+      bank = game.zones[0]
+    const surfaceY = groundAt(p.x, p.z, bank.done)
+    shade.position.set(p.x, surfaceY + 0.083, p.z)
+    shade.material.opacity = clamp(0.34 - (p.y - surfaceY) * 0.021, 0.08, 0.34)
+    const lean = p.hover ? 0.21 : p.skim ? 0.11 : 0
+    hero.rotation.x += lean
+    board.visible = p.skim
+    for (const { arm, jet, s } of wings) {
+      arm.visible = p.hover
+      arm.rotation.y = s * 1.41
+      jet.scale.y = 0.89 + 0.18 * Math.sin(t * 31)
     }
-  }
-  function reset(p) {
-    view.yaw = 0
-    view.pitch = 0
-    focus = p.y
-    pivot = p.x
-    zoom = p.z < -12 ? 1 : 0
-    bankTime = -1
-  }
-  function draw(p, t, dt, current, pads, waiting, got, earn) {
-    const chapter = beats[current].ch
-    lamp(
-      pads.find((pad) => pad.id === 80 && pad.target),
-      t,
-      current > 80,
-    )
-    const narrow = cam.aspect < 0.86
-    sky(p, t, chapter, dt)
-    petals.position.set(2 * Math.sin(t * 0.54), Math.sin(t * 0.92), p.z)
-    transfer.visible = current === 1 && bankTime >= 0 && t - bankTime < 1.35
-    if (transfer.visible)
-      transfer.children.forEach((o, i) => {
-        const f = Math.min(1, Math.max(0, (t - bankTime - i * 0.18) / 0.93))
-        o.position.set(-4.07 + f * 4.07, 4.01 - 0.72 * Math.sin(f * pi), -10.79)
-        o.rotation.y = f * pi * 2
-        o.visible = f > 0 && f < 1
+    if (p.hover || p.dash > 0 || (p.skim && speed > 1)) {
+      for (const s of sides) {
+        const m = trail[index++ % trail.length]
+        m.position.set(
+          p.x + Math.cos(p.face) * s * 0.49,
+          p.y + (p.hover ? 0.12 : 0.18),
+          p.z - Math.sin(p.face) * s * 0.49,
+        )
+        m.scale.setScalar(0.106)
+        m.userData.born = t
+      }
+    }
+    for (const dot of trail) {
+      const f = (t - (dot.userData.born ?? -10)) / 0.39
+      dot.visible = f < 1
+      if (dot.visible) {
+        dot.scale.setScalar(0.109 * (1 - f))
+        dot.position.y += dt * 0.89
+      }
+    }
+    for (const jet of jets)
+      jet.children.forEach((o, i) => {
+        o.position.y = 0.13 + ((i * 0.76 + t * 2.64) % 4.56)
+        o.scale.setScalar(1 - o.position.y * 0.13)
       })
-    bankRoot.visible = p.z > -13.5
-    if (bankRoot.visible) {
-      if (current > 0 && bankTime < 0) bankTime = t
-      updateBank(!current ? 0 : 30 * Math.min(1, (t - bankTime) * 1.16))
-      bankRoot.position.y = 0
-    }
-    const a = move(p, t, waiting)
-    const bounce = Math.max(0, 1 - (t - (p.landed ?? -1)) / 0.21)
-    a.scale.set(1 + 0.08 * bounce, 1 - 0.12 * bounce, 1 + 0.08 * bounce)
-    luma.position.set(
-      p.x + 1.26 + Math.sin(t * 1.58) * 0.14,
-      p.y + 1.66 + 0.19 * Math.sin(t * 3.41),
-      p.z - 0.32,
-    )
-    luma.rotation.set(0, view.yaw - 0.31, Math.sin(t * 3) * 0.19)
-    const nearest = pads.filter((g) => g.y <= p.y + 0.03 && contains(g, p, 0)).sort((a, b) => b.y - a.y)[0]
-    shade.visible = !!nearest
-    if (nearest) {
-      shade.position.set(p.x, nearest.y + 0.35, p.z)
-      shade.scale.setScalar(Math.max(0.5, 1 - (p.y - nearest.y) * 0.085))
-      shade.material.opacity = 0.31
-    }
-    for (const [pad, node] of loaded) {
-      if (!pads.includes(pad)) {
-        loaded.delete(pad)
-        stage.remove(node)
-        node.traverse((o) => {
-          if (o.isMesh && !o.userData.keep) o.geometry.dispose()
-        })
+    for (const { ribbon, jet } of currents)
+      ribbon.visible = jet === p.rail?.jet || (distance(p, jet) < 44 && p.y - surfaceY > 5)
+    for (const [i, o] of stars.entries()) {
+      const d = distance(o.position, p)
+      const behindPlayer =
+        (o.position.x - p.x) * Math.sin(view.yaw) + (o.position.z - p.z) * Math.cos(view.yaw)
+      o.visible =
+        d < 45 &&
+        !got.has(i) &&
+        o.position.distanceTo(cam.position) > 4.3 &&
+        !(behindPlayer > 1.6 && behindPlayer < camRadius && Math.abs(d - behindPlayer) < 0.24)
+      if (!o.visible) continue
+      o.rotation.y = t * 2.66 + i
+      o.rotation.z = 0.18 * Math.sin(t * 2)
+      if (d < 1.36 && Math.abs(p.y + 1 - o.position.y) < 1.25) {
+        earn(i)
+        burst(o.position, t, 10)
       }
     }
-    for (const pad of pads) {
-      let node = loaded.get(pad)
-      if (!node) {
-        seed = 234 + pad.n
-        node = padMesh(pad, stage, random)
-        loaded.set(pad, node)
-
-        if (!pad.target && pad.kind !== 'satellite' && pad.kind !== 'merge' && pad.kind !== 'launch') {
-          const pickup = star.clone()
-          pickup.traverse((o) => (o.userData.keep = true))
-          node.add(pickup)
-          node.pickup = pickup
-          if (pad.kind === 'bonus') pickup.scale.setScalar(2)
-        }
-      }
-
-      if (pad.id <= current && node.unlocked === undefined) node.unlocked = t - (pad.id < current ? 1 : 0)
-      const rising = pad.id > current ? 0.91 : Math.max(0, 1 - (t - node.unlocked) * 1.55)
-      for (const { m, fn } of node.movers) fn(m, t)
-      const dropping = pad.hit === undefined ? 0 : Math.max(0, t - pad.hit - 0.93)
-      node.visible = !pad.gone
-      if (pad.id > current) node.scale.y = 0.7
-      else node.scale.y = 1 - 0.3 * rising
-      node.position.set(pad.x, pad.y - (pad.id ? 3.45 * rising ** 3 : 0) - dropping ** 2 * 16, pad.z)
-      if (pad.hit !== undefined && !pad.gone) node.position.x += Math.sin(t * 65) * 0.066
-      if (node.pulse) {
-        node.pulse.visible = pad.id === current
-        node.pulse.scale.setScalar(1.01 + 0.087 * Math.sin(t * 4))
-      }
-      if (node.gem) {
-        node.gem.rotation.y = t * 2
-        node.gem.position.y = 1.51 + 0.16 * Math.sin(t * 3.7)
-        node.gem.visible = !pad.active
-      }
-      if (node.laser) node.laser.position.z = pad.beam - pad.z
-      if (node.pickup) {
-        const bonus = pad.kind === 'bonus'
-        node.pickup.visible = pad.id <= current && !got.has(pad.n)
-        node.pickup.position.y = 1.12 + 0.15 * Math.sin(3.1 * t + pad.n)
-        node.pickup.rotation.y = t * 2.21
-        if (node.pickup.visible && Math.hypot(p.x - pad.x, p.z - pad.z, p.y - pad.y) < (bonus ? 1.8 : 1.3)) {
-          earn(pad.n, bonus)
-          burst({ x: pad.x, y: pad.y + 1, z: pad.z }, t, bonus ? 30 : 8)
-        }
-      }
+    for (const r of routes) {
+      r.line.visible = r.pulse.visible = game.zones[r.from]?.done && distance(p, r.c.points[4]) < 64
+      if (r.line.visible) r.pulse.position.copy(r.c.getPoint((t * 0.245) % 1))
     }
     for (const f of flecks) {
-      const age = t - f.start
-      f.mesh.visible = age >= 0 && age < 0.72
-      if (!f.mesh.visible) continue
-      f.mesh.position.set(
-        f.x + age * f.dx * 1.83,
-        f.y + age * (f.dy * 1.7 - age * 8),
-        f.z + age * f.dz * 1.83,
-      )
-      f.mesh.scale.setScalar(1.64 * (1 - age / 0.72))
-      f.mesh.rotation.set(age * 13, age * 5, age * 8)
+      const d = t - f.start
+      f.mesh.visible = d < 0.85 && d >= 0
+      if (f.mesh.visible) {
+        f.mesh.position.set(f.x + d * f.dx * 2, f.y + d * (f.dy * 2 - 10 * d), f.z + d * f.dz * 2)
+        f.mesh.scale.setScalar(1.88 * (1 - d / 0.85))
+        f.mesh.rotation.set(d * 13, d * 5, d * 8)
+      }
     }
-    const rate = 1 - Math.exp(-dt * 6)
-    if (p.on) focus += (p.y - focus) * rate
-    else if (p.y > focus + 2.55) focus += (p.y - focus - 2.55) * rate
-    else if (p.y < focus - 1.5) focus += (p.y - focus + 1.5) * rate
-    pivot += (p.x - pivot) * (1 - Math.exp(-dt * 15))
-    zoom += (Math.min(1, Math.max(0, (-p.z - 8) / 7)) - zoom) * rate
+    const rate = 1 - Math.exp(-dt * 7)
 
-    const hub = pads.find((a) => a.id === current && a.kind === 'hub')
-    const overhead = hub ? Math.max(0, 1 - Math.max(0, Math.abs(hub.z - p.z) - 7) / 12) : 0
-    const pitch = Math.max(
-      0.04,
-      Math.min(1.1, (narrow ? 0.222 : 0.135) + zoom * 0.337 + view.pitch + overhead * 0.41),
+    const closeBank =
+      smooth(16, 7, Math.hypot(p.x, p.z)) *
+      (1 - smooth(0, 1, Math.abs(view.yaw))) *
+      (1 - smooth(4, 9, p.y)) *
+      (1 - smooth(0, 5, -p.z))
+    const narrow = cam.aspect < 0.86
+    // Widen the view as the player approaches the larger machines.
+    let vista = 0
+    for (const i of [1, 2, 6, 7, 8, 12]) {
+      const r = regions[i]
+      const weight =
+        smooth(23, 10, distance(p, r)) *
+        smooth(-4, 4, p.z - r.z) *
+        (1 - smooth(0.26, 1.15, Math.abs(view.yaw)))
+      vista = Math.max(vista, weight * (i === 12 ? 1.46 : 1))
+    }
+    flight += ((p.hover || p.skim ? 1 : 0) - flight) * rate
+    focus += (p.y - focus) * rate
+    pivotX += (p.x - pivotX) * (1 - Math.exp(-dt * 14))
+    pivotZ += (p.z - pivotZ) * (1 - Math.exp(-dt * 14))
+    const angle = clamp(
+      0.31 + view.pitch + flight * (p.rail ? 0.025 : 0.21) - 0.109 * closeBank - 0.094 * vista,
+      0.08,
+      1.22,
     )
+    // Pull back to show both ends of a completed transaction. Movement
+    // remains live and leaving the landmark immediately blends the view out.
+    let reveal = 0,
+      center = 0,
+      depth = 0
+    for (const i of [2, 3, 4, 5, 6, 8, 10, 13]) {
+      const state = game.zones[i],
+        age = t - state.time,
+        r = regions[i]
+      if (!state.done || age > 3 || distance(p, r) > 18) continue
+      reveal =
+        smooth(0, 0.45, age) *
+        (1 - smooth(1.8, 3, age)) *
+        (1 - smooth(10, 18, distance(p, r))) *
+        (1 - smooth(0.35, 1.75, Math.abs(view.yaw)))
+      center = r.x
+      depth = r.z + 3
+    }
     const radius =
-      (narrow ? 10.8 : 8.9) +
-      zoom * 1.25 +
-      overhead * (narrow ? 9 : 4) +
-      Math.min(1, Math.max(0, (1.45 - p.z) / 7)) *
-        Math.max(0, 1 - Math.max(0, -p.z - 9) / 7) *
-        (narrow ? 5.2 : 2.4)
-    const banking = Math.max(0, 1 - Math.max(0, -p.z - 9) / 4) * Math.min(1, Math.max(0, (2 - p.z) / 7))
-    const height = focus + (narrow ? 2.34 : 2.32) + zoom * 0.45 + banking * 0.66
-    cam.position.set(
-      pivot + Math.sin(view.yaw) * Math.cos(pitch) * radius,
-      height + Math.sin(pitch) * radius,
-      p.z + Math.cos(view.yaw) * Math.cos(pitch) * radius,
-    )
-    cam.lookAt(pivot, height, p.z)
-    cam.updateMatrixWorld()
+      reveal * (narrow ? 10 : 6) +
+      (narrow ? 14.6 : 10.2) +
+      flight * 2 +
+      closeBank * (narrow ? 9 : 3.72) +
+      vista * (narrow ? 6 : 4.1)
+    target.set(pivotX, focus + 2.11 + 1.19 * closeBank + vista * 1.98, pivotZ)
+    target.x += (center - target.x) * reveal * 0.79
+    target.z += (depth - target.z) * reveal * 0.65
+    position.set(Math.sin(view.yaw) * Math.cos(angle), Math.sin(angle), Math.cos(view.yaw) * Math.cos(angle))
+    let r = radius
+    for (let i = 1; i <= radius; i += 0.6) {
+      temp.copy(target).addScaledVector(position, i)
+      if (
+        temp.y < surface(temp.x, temp.z) + 0.64 ||
+        obstacles.some(
+          (o) =>
+            !o.gate?.done &&
+            temp.y < o.top &&
+            Math.abs(o.x - temp.x) < o.r &&
+            Math.hypot(temp.x - o.x, temp.z - o.z) < o.r,
+        )
+      ) {
+        r = Math.max(3.3, i - 0.41)
+        break
+      }
+    }
+    camRadius += (r - camRadius) * (r < camRadius ? 0.62 : rate)
+    cam.position.copy(target).addScaledVector(position, camRadius)
+    cam.position.y = Math.max(surface(cam.position.x, cam.position.z) + 0.6, cam.position.y)
+    cam.lookAt(target)
     sun.target.position.set(p.x, p.y, p.z - 4)
     sun.position.set(p.x - 13, p.y + 21, p.z + 6)
+    flora(p, t, cam.position)
+    const side = 1.37 + 0.19 * Math.sin(t * 1.35)
+    temp.set(
+      p.x + Math.cos(view.yaw) * side,
+      p.y + 1.67 + Math.sin(t * 3.74) * 0.18,
+      p.z - Math.sin(view.yaw) * side - 0.36,
+    )
+    // If Pip stops to look around, Luma flies a little way toward the next object.
+    if (speed > 1 || waiting) idle = 0
+    else idle += dt
+    if (idle > 1.35) {
+      let nearest = null,
+        dist = 22
+      for (const o of props) {
+        const d = distance(p, o)
+        if (d > 2.3 && d < dist && game.live(o) && !game.zones[o.zone].done) {
+          nearest = o
+          dist = d
+        }
+      }
+      if (nearest) {
+        const f = smooth(1.35, 2.53, idle) * (0.72 + 0.28 * Math.sin(t * 2.5))
+        const reach = Math.min(4.85, dist * 0.76) / dist
+        temp.x += (p.x + (nearest.x - p.x) * reach - temp.x) * f
+        temp.z += (p.z + (nearest.z - p.z) * reach - temp.z) * f
+        temp.y += f * (0.68 + (nearest.y - p.y) * 0.18)
+      }
+    }
+    luma.position.lerp(temp, distance(temp, luma.position) > 9 ? 1 : rate)
+    luma.rotation.set(0, view.yaw - 0.33, 0.18 * Math.cos(t * 3.21))
     renderer.render(stage, cam)
   }
-  return { reset, view, project, draw, burst }
+  return { view, reset, draw, burst, obstacles, map: island.map, starCount: stars.length }
 }

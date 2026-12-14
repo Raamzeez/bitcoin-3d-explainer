@@ -114,3 +114,4 @@ export function compute(tag) {
       throw Error('Unknown demo ' + tag)
   }
 }
+export const computeTrial = (n) => hash('Bitcoin:' + n).slice(0, 12) + '…'
