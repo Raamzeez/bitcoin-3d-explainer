@@ -2,13 +2,19 @@
 
 [Play Bitbound](https://raamzeez.github.io/bitcoin-3d-explainer/game.html) · [Explore the 3D atlas](https://raamzeez.github.io/bitcoin-3d-explainer/)
 
-## Bitbound
+## Bitbound · The Lost Beacon
 
-Open [game.html](game.html) to explore 13 islands in a third-person 3D platformer. Walk to the bank and send $30 from Alice to Bob. Follow the chapter order in *Bitcoin and Blockchain* from ledgers and conflicting records to hashing, signatures, transactions, proof of work, consensus, issuance, Merkle proofs, networking, scripts, Lightning and security.
+Open [game.html](game.html) and guide Pip and Luma through a continuous 3D world. Run onto the bank switch to transfer $30 from Alice to Bob. When the four computers disagree, bring the Beacon back online by learning how Bitcoin detects edits, checks authorization, tracks value and orders valid history.
 
-Move with WASD or the arrow keys. Drag or hold Q/E to turn the camera. R faces forward. Jump with Space and press it again in the air to boost. On touchscreens, use the joystick, swipe to look and tap the jump button. M opens the map and Escape pauses. Assist (H) takes you directly to the objective. You can jump onto an answer or select its label. Progress and collectibles are saved locally when browser storage is available.
+The 86 encounters follow *Bitcoin and Blockchain* pages 3–29 and the programming labs on pages 30–31. Animated signs show the result of each landing. Land on a labeled branch to make a choice. On wide islands, jump to the side platforms to collect their pieces. Extra gold stars reward optional jumps. The original score starts on the first movement or tap. The music button mutes it.
 
-The 26 lessons and 13 platform choices lead to an optional six-part operator trial. Signatures are real Schnorr signatures on simplified practice messages. Mining uses double SHA-256 on sample headers and an intentionally easy target. Nodes and payments are simulated. No wallet or funds are needed. The world requires WebGL 2. A lesson-only mode is available when it is disabled.
+- WASD or arrow keys move. Space jumps. Press Space again near the top for a boost.
+- Drag or hold Q/E to rotate. R resets the camera. On touchscreens use the joystick, swipe to look, and tap the arrow to jump.
+- F or tapping Luma toggles the current page’s field notes. M opens the journey map. Escape pauses.
+- H assists with a crossing. At a decision it moves Pip to the takeoff ledge. Land on your answer. The pause menu also offers Assist.
+- Local storage saves progress and stars. Without WebGL 2 the story runs in lesson-only mode.
+
+The educational simulations use ephemeral Schnorr keys, SHA-256, a sample 80-byte header, an easy proof puzzle and integer satoshi accounting. Toy serialization and example keys are for learning only. No wallet, network connection or real funds are required.
 
 ## 3D atlas
 
@@ -23,7 +29,7 @@ The central coin represents the topic. Bitcoin has no central server. The map co
 Use Node 22 or newer and npm. The tests and poster generator use a locally installed Google Chrome.
 
 - Run `npm ci` and `npm run build` to rebuild both standalone pages.
-- Run `npm test` to exercise the tour, experiments, keyboard navigation, glossary, sources and camera controls offline at desktop and mobile viewport sizes. Game checks cover the required jumps, both play modes, every station, both routes at all 13 junctions, progress restoration and the operator trial.
+- Run `npm test` to exercise the tour, experiments, keyboard navigation, glossary, sources and camera controls offline at desktop and mobile viewport sizes. Game checks cover jump trajectories, side islands, audio output and muting, page travel, the textbook exercises, wrong turns, progress restoration and the WebGL-free route.
 - After changing models or camera framing, run `node capture.mjs` on a fresh build, then `npm run build` again. This refreshes the bundled still views for browsers without WebGL2.
 
 The lesson copy and page references are in `src/lessons.js`. Three.js models are in `src/models.js`, the camera and network in `src/world.js`, and the individual lesson scenes in `src/diagrams.js`. The mining example computes double SHA-256 on a short message and nonce with a deliberately easy target. Other experiments use illustrative state changes.

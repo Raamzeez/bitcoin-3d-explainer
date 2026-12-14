@@ -1,40 +1,34 @@
 <!doctype html>
-<html lang="en">
-<head>
+<html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090e21">
-<title>Bitbound · A Bitcoin Adventure</title>
+<meta name="theme-color" content="#101c38">
+<title>Bitbound · The Lost Beacon</title>
 <style>/*style*/</style>
-</head>
-<body>
+</head><body>
 <main id="game">
-
-<canvas id="scene" aria-label="Guide Pip across the platforms. Use the arrow keys to move and space to jump. Drag to look around. Press H to travel directly to a learning station."></canvas>
+<canvas id="scene" aria-label="Move with WASD or arrow keys. Jump with Space, then jump again in the air. Drag to look around. H assists with a crossing."></canvas>
 <header>
-
- <section id="stage"><b id="num"></b><div><small id="count"></small><strong id="title"></strong></div></section>
- <div class="tools">
-  <output id="score"></output>
-  <button id="route" title="World map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg><span>World map</span></button>
-  <button id="sound" title="Turn on sound" aria-label="Turn on sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="m16 9 6 6m0-6-6 6"/></svg></button>
-  <button id="pause" title="Pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></svg></button>
- </div>
+<section id="place"><small id="number"></small><strong id="title"></strong><div id="steps"></div></section>
+<nav>
+ <output id="score" aria-label="Stars collected"></output>
+ <button id="sound" title="Music and sound" aria-label="Music and sound"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/><path id="slash" d="M3 3l18 18"/></svg></button>
+ <button id="route" title="Chapter map (M)" aria-label="Chapter map"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg></button>
+ <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></svg></button>
+</nav>
 </header>
-
-<div id="mission"><span id="goal"></span></div>
-<button id="beacon" aria-label="Go to the objective">⌄</button>
-<div id="fork" hidden><small>Land on your answer</small><strong id="question"></strong></div>
-<button id="lane0" class="lane" hidden></button><button id="lane1" class="lane" hidden></button>
-<div id="feedback" role="status"></div>
-<footer id="keys"><span><kbd>W A S D</kbd> Move</span><span><kbd>Space</kbd> Jump ×2</span><span><kbd>Drag</kbd> Look around</span></footer>
-<button id="assist" title="Travel directly to the next objective (H)">Assist ↗</button>
-<div id="touch"><div id="stick" role="group" aria-label="Movement joystick"><i></i></div><button id="jump" aria-label="Jump">↑</button></div>
-<div id="fallback" hidden>3D needs WebGL 2. You can still play the lessons here.</div>
-<dialog id="sheet" aria-labelledby="sheetTitle">
- <div class="bar"><small id="sheetTitle"></small><button id="close" aria-label="Close">×</button></div>
- <section id="inside"></section>
-</dialog>
-</main>
-<script>/*javascript*/</script>
+<div id="readout" hidden aria-live="polite"></div>
+<div id="ribbon" hidden></div>
+<div id="markers"><div class="pin" id="left"></div><div class="pin" id="right"></div></div>
+<div id="notice" hidden></div>
+<section id="guide" title="Toggle textbook notes (F)">
+ <div id="avatar"><i></i></div>
+ <div><small id="speaker">Luma</small><div id="speech" role="status"></div></div>
+</section>
+<footer><span><kbd>W A S D</kbd> Move</span><span><kbd>Space ×2</kbd> Double jump</span><span><kbd>Drag</kbd> Camera</span><span><kbd>F</kbd> Notes</span><span><kbd>H</kbd> Assist</span></footer>
+<div id="touch"><div id="stick" aria-label="Move joystick"><i></i></div><button id="jump" aria-label="Jump">↑</button></div>
+<div id="fallback" hidden>WebGL 2 is unavailable. Follow the story using the controls below.</div>
+<div id="assistChoices" hidden></div>
+<dialog id="sheet" aria-labelledby="caption"><div class="bar"><small id="caption"></small><button id="close" aria-label="Close">×</button></div><div id="inside"></div></dialog>
+</main><script>/*javascript*/</script>
 </body></html>

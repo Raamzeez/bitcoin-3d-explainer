@@ -1,480 +1,702 @@
-// In textbook order. IDs identify the interactive demonstrations, independent of chapter order.
-export const levels = [
-  {
-    name: 'Ledger Island',
-    ids: [20, 21],
-    book: '3–4',
-    summary: 'The bank decides which updates count. Independent computers need a way to agree.',
-    detail:
-      'The bank records both changes together. If it crashes halfway, neither balance should change. Computers without a central administrator can see different message orders. Bitcoin combines hashes, signatures, unspent outputs and proof of work to agree on a history.',
-    bridge: [
-      'Alice has $70. Can she spend the same $70 twice?',
-      'Yes',
-      'No',
-      1,
-      'The second payment would use money Alice already spent.',
-    ],
-  },
-  {
-    name: 'Hash Harbor',
-    ids: [8, 9],
-    book: '5–6',
-    summary: 'Hashes help us spot edits. We still need to know who approved a message.',
-    detail:
-      'SHA-256 is deterministic. Different messages can in principle collide, but finding such a pair should be infeasible. A hash cannot prove who wrote a message. Bitcoin uses two SHA-256 passes for block headers and legacy transaction IDs. SegWit separates the witness from the transaction ID serialization.',
-    bridge: [
-      'What if you hash the same message again?',
-      'A new hash',
-      'The same hash',
-      1,
-      'SHA-256 always maps the same bytes to the same digest.',
-    ],
-  },
-  {
-    name: 'Signature Vault',
-    ids: [4, 5],
-    book: '7–8',
-    summary: 'A signature proves authorization. It can’t tell us what Alice has left.',
-    detail:
-      'The signature covers a digest defined by a signature-hash mode. Taproot key spends use Schnorr signatures on secp256k1. Other common scripts use ECDSA. This demo signs a simplified message with a temporary Schnorr key. Real wallets use protocol-specific serialization and sighash rules.',
-    bridge: [
-      'Which key can Alice safely share?',
-      'Private key',
-      'Public key',
-      1,
-      'Keep the signing key private. Anyone may see the verification key.',
-    ],
-  },
-  {
-    name: 'Wallet Gardens',
-    ids: [0, 2],
-    book: '9–12',
-    summary: 'An unspent output funds a payment. Change is a new output back to Alice.',
-    detail:
-      'A satoshi (sat) is one hundred-millionth of a bitcoin. A wallet scans for outputs whose spending conditions it can satisfy. A full node derives the unspent set by applying valid transactions in order. The history remains even after an output is spent. An input names a previous transaction ID and an output index. Together they identify an outpoint. Each output records an integer number of sats and a locking script. Fees are implicit. A transaction may combine several inputs, and usually sends change to a fresh address.',
-    bridge: [
-      'Who receives the 3,800 sats of change?',
-      'Alice',
-      'Bob',
-      0,
-      'Bob receives the payment. Alice keeps the change.',
-    ],
-  },
-  {
-    name: 'Double Spend Pass',
-    ids: [3, 7],
-    book: '12–13',
-    summary: 'Two valid signatures can conflict. Miners propose an order by grouping payments into blocks.',
-    detail:
-      'A fee is the input total minus the output total. Fees encourage miners to include transactions. A higher fee can make a competing transaction more attractive, but no fee allows the same output to be spent twice.',
-    bridge: [
-      'Two payments spend the same output. How many can a valid block include?',
-      'At most one',
-      'Both',
-      0,
-      'Using the same output twice is a double spend.',
-    ],
-  },
-  {
-    name: 'Mining Core',
-    ids: [12, 13],
-    book: '14–16',
-    summary: 'Proof of work is costly to find and easy to check. Several miners might still win at once.',
-    detail:
-      'The 80-byte header contains version, previous block hash, Merkle root, time, compact target and nonce. Each trial independently succeeds with probability (target + 1) / 2²⁵⁶. Miners also vary coinbase data to change the root when nonce space runs out. Mainnet retargets every 2,016 blocks toward ten minutes per block on average.',
-    bridge: [
-      'In this toy example the target is 50. Which wins?',
-      'Hash = 51',
-      'Hash = 50',
-      1,
-      'A proof must be at or below the target. Equality counts.',
-    ],
-  },
-  {
-    name: 'Fork Ridge',
-    ids: [16, 17],
-    book: '17–19',
-    summary: 'Bob’s payment is on the active branch.',
-    detail:
-      'Approximate work per block is 2²⁵⁶ divided by target + 1, rounded down. Nodes sum work along valid branches. Ties can persist until one side pulls ahead. A reorganization disconnects old blocks and applies the preferred branch. Disconnected payments can return to mempools if still acceptable.',
-    bridge: [
-      'Which branch should a node reject before comparing work?',
-      'Fewer blocks',
-      'Invalid spend',
-      1,
-      'Block count alone cannot decide. Invalid spends always disqualify a branch.',
-    ],
-  },
-  {
-    name: 'Reward Heights',
-    ids: [14, 15],
-    book: '20',
-    summary: 'Full nodes check every rule before counting work.',
-    detail:
-      'The coinbase transaction may claim the subsidy plus transaction fees. Subsidy starts at 50 BTC and halves every 210,000 blocks, rounded down to whole sats. Total possible issuance is just under 21 million BTC. Coinbase outputs have a 100-block maturity rule. Miners cannot override these checks with more work.',
-    bridge: [
-      'Which part of the reward creates new bitcoin?',
-      'Subsidy',
-      'Fees',
-      0,
-      'Fees transfer existing sats. Only the subsidy creates new ones.',
-    ],
-  },
-  {
-    name: 'Merkle Canopy',
-    ids: [10, 11],
-    book: '21–22',
-    summary: 'A short path connects Bob’s payment to the block header.',
-    detail:
-      'A Merkle tree pairs ordered transaction IDs. Each parent double-hashes its two child digests. Bitcoin duplicates the last hash at an odd level until only the root remains. A 4,096-leaf balanced tree needs 12 sibling hashes for one path. A separate coinbase commitment covers witness data.',
-    bridge: [
-      'Which goes in the block header?',
-      'Merkle root',
-      'All payments',
-      0,
-      'One 32-byte digest commits to the ordered transaction IDs.',
-    ],
-  },
-  {
-    name: 'Relay Junction',
-    ids: [6, 18],
-    book: '23–24',
-    summary: 'Relaying a payment is different from confirming it. Confirmation begins in a block.',
-    detail:
-      'Mempools belong to individual nodes. Each uses its own admission, replacement and eviction policy. A payment can be valid in a block even if a node declined to relay it. An unconfirmed payment may never confirm. Reusing addresses can also link activity in the public ledger.',
-    bridge: [
-      'A payment is only in mempools. How many confirmations?',
-      'Zero',
-      'Three',
-      0,
-      'Only inclusion in the active chain gives a confirmation.',
-    ],
-  },
-  {
-    name: 'Script Sanctuary',
-    ids: [22, 23],
-    book: '25–26',
-    summary: 'Each output sets its own conditions for spending.',
-    detail:
-      'A witness supplies data to satisfy the spending conditions. A Taproot output commits to an internal key and optionally a tree of scripts. A key-path spend uses a Schnorr signature for the tweaked output key.',
-    bridge: [
-      'A two-of-three rule needs how many different signers?',
-      'One',
-      'Two',
-      1,
-      'Two distinct authorized keys must sign.',
-    ],
-  },
-  {
-    name: 'Lightning Lagoon',
-    ids: [24, 25],
-    book: '27',
-    summary: 'A payment channel lets two people update a balance between on-chain transactions.',
-    detail:
-      'A channel opens with an on-chain funding output. Signed commitment transactions allow either party to close. Timelocks and revocation mechanisms discourage publishing stale states. Routed payments use conditional transfers across multiple channels.',
-    bridge: [
-      'Which action needs an on-chain transaction?',
-      'Opening a channel',
-      'A normal channel update',
-      0,
-      'The channel’s funding output must exist on the blockchain.',
-    ],
-  },
-  {
-    name: 'Security Summit',
-    ids: [26, 19],
-    book: '28–29',
-    summary: 'Bob controls a new output. His next payment starts the cycle again.',
-    detail:
-      'A known deficit of z equal-work blocks gives catch-up probability (q / (1 − q))ᶻ in a simple independent model with minority hash share q. This is not the probability after observing z confirmations. Hidden work, propagation and tie behavior matter. Lightning moves repeated payments to signed channel updates and relies on on-chain enforcement.',
-    bridge: [
-      'Four confirmations make reversal…',
-      'Less likely',
-      'Impossible',
-      0,
-      'More work raises the cost. Under minority competition, risk falls but remains.',
-    ],
-  },
+// Each row is a physical encounter. The four fields are the approach, the
+// markings on the landing(s), Luma's cue, and the readout produced on landing.
+// A star marks a valid branch. Routes are laid out in physics.js.
+export const chapters = [
+  'Ledger Gardens',
+  'Fingerprint Falls',
+  'The Key Observatory',
+  'Coin Orchard',
+  'Split Signal',
+  'The Furnace',
+  'Skyline Divide',
+  'Halving Heights',
+  'The Glass Canopy',
+  'Relay City',
+  'Script Sanctum',
+  'Lightning Strait',
+  'Beacon Summit',
+  'The Workshop',
 ]
-export const missions = [
+export const pages = []
+export const beats = []
+function page(ch, title, ...rows) {
+  const number = pages.length + 3
+  pages.push({ title, ch, number, start: beats.length, length: rows.length })
+  rows.forEach(([route, mark, cue, board, why], j) => {
+    const labels = mark.split('|')
+    beats.push({
+      id: beats.length,
+      ch,
+      title,
+      page: number,
+      j,
+      route,
+      cue,
+      board,
+      why,
+      correct: Math.max(
+        0,
+        labels.findIndex((x) => x.startsWith('*')),
+      ),
+      labels: labels.map((x) => x.replace('*', '')),
+    })
+  })
+}
+page(
+  1,
+  'Money is a ledger',
   [
-    'Which payment can Alice spend?',
-    'One bitcoin is 100 million units called satoshis, or sats. Each payment creates a new piece of value called an output. Choose one Alice owns and hasn’t spent.',
-    ['12,000 sats · Alice · already spent', '10,000 sats · Alice · unspent', '8,000 sats · Carol · unspent'],
-    1,
-    [
-      'Alice used that output already. The old record stays visible forever.',
-      '',
-      'Carol controls that output. Alice cannot authorize its use.',
-    ],
-    'You found a UTXO, short for unspent transaction output. Alice can spend this piece once.',
+    '',
+    'Pay $30',
+    'Pip! Alice wants to pay Bob $30. Run onto the gold switch to tell the bank.',
+    'Bank ledger|Alice $70|Bob $50|Total $120',
   ],
   [
-    'Pack the wallet',
-    'The record lives on many computers. Alice needs a way to authorize a payment without asking a bank. What should stay secret inside her wallet?',
-    ['A copy of the blockchain', 'Bob’s receiving address', 'Alice’s private key'],
-    2,
-    [
-      'The blockchain is public. Copying it gives you no spending rights.',
-      'Bob can share his address to get paid. It gives no one his spending key.',
-      '',
-    ],
-    'The wallet manages keys. The balance it shows adds up outputs Alice can spend.',
+    'br',
+    'Both balances',
+    'The bank changed its ledger, the record of who has what. Alice paid $30 and Bob received $30. Cross the bridge to check both balances.',
+    'One update|Alice −$30|Bob +$30|Net $0',
   ],
   [
-    'Pay Bob 6,000 sats',
-    'Alice spends her whole 10,000-sat output. Start by setting aside Bob’s share.',
-    'split',
-    'The old output will be consumed. The new ones can be spent separately. The fee is the difference between input and outputs.',
+    'll',
+    '*$120|$150',
+    'The bank checks permission and puts payments in order. How much money do Alice and Bob have together now?',
+    'Total unchanged|$70 + $50|$120',
+    'Bob received the very same $30 Alice paid. Add $70 and $50.',
+  ],
+)
+page(
+  1,
+  'Remove the trusted administrator',
+  [
+    'crr',
+    '4 copies',
+    'The Beacon went dark! Without the bank, each island needs its own copy of the ledger. Jump onto all four side islands to wake their computers.',
+    'Four nodes|A • B|C • D|Online',
   ],
   [
-    'Price the space',
-    'Transactions take up limited room. A fee rate measures sats paid per virtual byte (vB). Our payment uses 100 vB. Its fee is 200 sats. Which rate does that buy?',
-    ['2 sats/vB', '20 sats/vB', '200 sats/vB'],
-    0,
-    ['', 'Divide the 200-sat fee by 100 vB.', 'That is the total fee. Divide by the space used.'],
-    '200 ÷ 100 = 2 sats/vB. Miners often favor higher rates. The payment amount alone says little about the fee.',
+    'lml',
+    'Node A',
+    'Alice tries to pay her last $70 twice. A node is a computer on the network. Race the first request to node A.',
+    'Node A saw|Bob first|Carol second',
   ],
   [
-    'Sign a message',
-    'Alice wants to send 6,000 sats, tiny units of bitcoin. Her private key signs the message. Anyone can check that signature with her public key.',
-    'sign',
-    'The public key verifies Alice’s signature. Only her private key can make it. This is a real Schnorr signature on a practice message.',
+    'rr',
+    'Node B',
+    'Carry the other request to node B. Messages take different routes, so they can arrive in a different order.',
+    'Node B saw|Carol first|Bob second',
   ],
   [
-    'Spot the switch',
-    'Eve tries to replace Bob’s name on the signed message. Test whether the signature still works.',
-    'edit',
-    'Changing Bob to Eve invalidated the signature. The original message passes. Next we need to know what Alice can actually spend.',
+    'bb',
+    '*Orders differ|Orders agree',
+    'A saw Bob first. B saw Carol first. Compare their records. Did the requests arrive in the same order?',
+    'No shared order|A → Bob|B → Carol',
+    'Each node saw a different request first. Copying a ledger can’t resolve a conflict.',
+  ],
+)
+page(
+  2,
+  'Hashes • digital fingerprints',
+  [
+    'lbrrmu',
+    'hello',
+    'Four lights power the Beacon. The first detects edits. Feed “hello” into SHA-256 to make a fingerprint, called a hash.',
+    'SHA-256 · hello|@hello',
   ],
   [
-    'Send a message',
-    'A node keeps pending transactions in a waiting room called a mempool. Relay Alice’s 2 sats/vB payment to each node.',
-    'relay',
-    'Node 3 wants a higher fee rate. Each node sets its own relay policy. Our payment still needs a block for its first confirmation.',
+    'rml',
+    'Hello',
+    'Now change just h to H. Watch the fingerprint. SHA-256 always returns 256 bits, written as 64 hexadecimal digits.',
+    'SHA-256 · Hello|@Hello',
   ],
   [
-    'One payment or two?',
-    'Alice signs two payments that spend the same output. One goes to Bob, one to Carol. What can a valid history contain?',
-    [
-      'Both, because both signatures pass',
-      'At most one of the payments',
-      'Whichever reached my computer first',
-    ],
-    1,
-    [
-      'That would spend the same input twice.',
-      '',
-      'Your first arrival may be someone else’s second. There is no universal network clock.',
-    ],
-    'Only one spend can survive in a valid history. We still need a way to agree on the order.',
+    'mrl',
+    'hello',
+    'That tiny edit changed the hash dramatically. Put the lowercase h back. Identical bytes always produce the same hash.',
+    'Original restored|@hello',
+  ],
+)
+page(
+  2,
+  'Hash-linked history',
+  [
+    'uu',
+    'Block 0',
+    'A block groups transactions. Start a chain with a payment of 1 BTC. Each new block will save the previous block’s hash.',
+    'Block 0|1 BTC|@block',
   ],
   [
-    'Make a fingerprint',
-    'SHA-256 turns any message into a fixed-size fingerprint called a hash. Change the last digit below and watch the hash.',
-    'hash',
-    'A tiny edit changes many bits unpredictably. Restoring the message restores every bit of its hash.',
+    'brr',
+    'Block 1',
+    'Carry that fingerprint to the next block. Its stored reference lets us detect later edits.',
+    'Block 1|Parent matches|Link ✓',
   ],
   [
-    'Count the bits',
-    'We usually show the hash as hexadecimal digits, 0 through 9 and a through f. Each digit encodes four bits. How many digits represent SHA-256’s 256 bits?',
-    ['32 digits', '256 digits', '64 digits'],
-    2,
-    [
-      'There are 32 bytes. Each byte needs two hexadecimal digits.',
-      'A hex digit holds four bits, so divide by four.',
-      '',
-    ],
-    'A hash of a sentence and a hash of a whole book each take 64 hex digits. A hash alone cannot tell you who signed a payment.',
+    'mcclvcc',
+    'Edit to 10 BTC',
+    'Change the old record from 1 BTC to 10 BTC. Watch what happens to the link from block 1.',
+    'Parent mismatch|@edited|Broken link',
   ],
   [
-    'Find Bob’s neighbor',
-    'The leaves A, B, C and D stand for transaction IDs. Hashing neighboring pairs builds a tree. Bob’s payment is B. Which leaf pairs with B?',
-    'tree',
-    'You combined B with A, then AB with CD. Two sibling hashes connected B to the root. Bitcoin hashes each pair twice with SHA-256.',
+    'lr',
+    '*Detect edits|Prevent edits',
+    'Someone could still recompute every hash. What does the link alone let us do?',
+    'Beacon 1 / 4|Edits visible|Hash light ✓',
+    'Rebuilding hash links is cheap. They reveal an edit when compared with a trusted reference.',
+  ],
+)
+page(
+  3,
+  'Private keys and public keys',
+  [
+    'r^l',
+    'Sign',
+    'Light two checks who approved a payment. A hash alone can’t tell us that. At Alice’s wallet, use a secret private key to sign a practice message.',
+    'Signed locally|@signature',
   ],
   [
-    'Check the proof',
-    'Your root matches the summary in the block header. What did the path prove?',
-    [
-      'B is included under that root',
-      'Every signature in the block passes',
-      'That block must be the active tip',
-    ],
-    0,
-    [
-      '',
-      'A Merkle path does not execute the spending rules.',
-      'Another branch may have more work. You checked one commitment.',
-    ],
-    'A proof shows inclusion relative to a root. A full node still checks every payment and the block itself.',
+    'mmb',
+    'Public key',
+    'The wallet manages keys. A public key is derived from the private one. Carry only the public key and signature to the verifier.',
+    'Pay Bob|@verify',
   ],
   [
-    'Find a winning hash',
-    'Miners bundle payments into a block. Its summary, the header, links to the last block. Change a counter called the nonce until the header’s double SHA-256 hash is at or below the target.',
-    'mine',
-    'Finding a proof can take many trials. A peer can verify it by hashing the header twice and comparing once.',
+    'lrh',
+    'Change recipient',
+    'Replace Bob with Eve after signing. The verifier will check the changed message with the same public key.',
+    'Pay Eve|@tamper',
   ],
   [
-    'Tune the difficulty',
-    'Treat each hash as a draw from a huge range. In the puzzle, 1 in 256 results wins on average. If only half as many results now qualify, what changes?',
-    ['Every win takes exactly 512 tries', 'The average rises to 512 tries', 'The average falls to 128 tries'],
-    1,
-    [
-      'Each attempt is independent. A win could still happen on the first try.',
-      '',
-      'Fewer eligible results mean the target got harder.',
-    ],
-    'A smaller target requires more work on average. Bitcoin adjusts difficulty every 2,016 blocks to aim for about ten minutes per block.',
+    'ccl',
+    'Private key|*Address',
+    'The changed message failed. Alice wants Bob to pay her next. Which detail can she safely give him?',
+    'Payment address|Share destination|Keep key secret',
+    'An address describes where to pay. A private key lets someone authorize a spend.',
+  ],
+)
+page(
+  3,
+  'Elliptic curve mathematics',
+  [
+    'raupkkmu',
+    'Generator G',
+    'The public key is a point on secp256k1. Its coordinates wrap around a prime number p. Start at the standard point G.',
+    'Finite field|y² = x³ + 7 mod p',
   ],
   [
-    'Halve the subsidy',
-    'A miner can claim new bitcoin called a subsidy. It starts at 50 BTC and halves every 210,000 blocks. Apply the four halvings up to block 840,000.',
-    'reward',
-    'The coinbase is the first transaction in a block. It can claim up to the subsidy plus fees. Here that is 3.1252 BTC.',
+    'slr',
+    'P = dG',
+    'Repeated point addition gives public point P from secret number d. Reversing it is the elliptic curve discrete logarithm problem.',
+    'Beacon 2 / 4|Authority ✓|P = dG',
+  ],
+)
+page(
+  4,
+  'Unspent transaction outputs',
+  [
+    'rrb',
+    'Alice · 0.5',
+    'Light three tracks funds. A signature alone can’t tell us how much we can spend. Gather three earlier payments. Each unspent transaction output is called a UTXO.',
+    'Wallet|0.5 BTC|1 output',
   ],
   [
-    'A tempting shortcut',
-    'A block has excellent proof of work. It contains both conflicting payments from Alice, spending the same output twice. What should your full node do?',
-    [
-      'Keep the block and remove one payment',
-      'Accept it because mining was costly',
-      'Reject the entire block',
-    ],
-    2,
-    [
-      'Removing a payment changes the Merkle root and invalidates the original commitment.',
-      'Work cannot override a double spend.',
-      '',
-    ],
-    'Validity comes first. Nodes compare cumulative work only among branches that obey the rules.',
+    'l',
+    'Bob · 0.3',
+    'Every output has an amount and a spending rule. Its transaction ID and position together identify it.',
+    'Wallet|0.8 BTC|2 outputs',
   ],
   [
-    'Which branch wins?',
-    'Two miners can build on the same block. Each full node checks all the rules first, then follows the valid branch with the most total work.',
-    'fork',
-    'Branch B carries 36 units of work. A carries 30. C is invalid. Your node disconnects A and applies B. This switch is called a reorganization.',
+    'm',
+    'Charlie · 0.2',
+    'Pick up the third output. A wallet adds the pieces it can spend. One BTC equals 100 million satoshis, or sats.',
+    'Wallet|1 BTC|3 outputs',
   ],
   [
-    'Break a link',
-    'Every block header names its parent by hash. Edit A to see what happens to the link stored in B.',
-    'chain',
-    'Recomputing links is cheap. A competing history must also redo the proof of work and catch up with the active chain.',
+    'bh',
+    '1 output|*3 outputs',
+    'Your wallet displays one bitcoin. How many separate pieces are available?',
+    'Spendable now|0.5 + 0.3 + 0.2|1 BTC',
+    'Adding three amounts doesn’t merge the outputs that created them.',
+  ],
+)
+page(
+  4,
+  'Spending one UTXO',
+  [
+    'lmu',
+    'Spend 1 BTC',
+    'Try a separate wallet holding a single 1 BTC output. To pay Bob 0.4 BTC you must consume the entire piece, like handing over a banknote.',
+    'Input consumed|1 BTC in|0 left in old output',
   ],
   [
-    'Count confirmations',
-    'Bob’s payment made it into a block. That counts as one confirmation. Each block on top adds one. Extend the chain to reach four.',
-    'depth',
-    'The containing block counts as one. More work generally makes reversal less likely under minority competition. No depth gives an absolute guarantee.',
+    'rrc',
+    'Bob · 0.4',
+    'Create a new 0.4 BTC output locked to Bob’s spending rule. Bob needs no signature to receive it.',
+    'New output 0|Bob 0.4|0.6 left',
   ],
   [
-    'Run a full node',
-    'A full node checks the payments before comparing valid branches. It then applies the winning branch and counts confirmations. Select the first step.',
-    'audit',
-    'The old 10,000-sat output is spent. Bob controls a new 6,000-sat output. He can now start another payment by satisfying its lock.',
+    'll',
+    '0.6 BTC|*0.59999 BTC',
+    'Leave 1,000 sats, or 0.00001 BTC, for the miner. How much change goes to your new output?',
+    'New output 1|0.59999 BTC|Fee 1,000 sats',
+    'Subtract 0.00001 from 0.6. The difference between inputs and outputs is the fee.',
+  ],
+)
+page(
+  4,
+  'Coin selection',
+  [
+    'svrr',
+    '0.5 + 0.3',
+    'Back to the three pieces. David needs 0.7 BTC. Combine the 0.5 and 0.3 outputs. Leave the 0.2 alone.',
+    'Inputs|0.8 BTC|Untouched 0.2',
   ],
   [
-    'Alice pays Bob',
-    'Alice wants to send Bob $30 through their bank.',
-    'bank',
-    'The bank changed two balances in its ledger, the record of who has what. Together they still have $120.',
+    'mlc',
+    'David · 0.7',
+    'Pay David and allow 1,000 sats for the fee. The difference becomes a new change output.',
+    'David 0.7|Change 0.09999|Fee 0.00001',
   ],
   [
-    'Take away the bank',
-    'Alice has $70 left. She tries to send those same $70 to both Bob and Carol. Two computers, called nodes, each keep a copy of the record.',
-    'copies',
-    'Both nodes saw the same requests in different orders. Copies alone can’t settle which payment counts. Bitcoin needs shared rules.',
+    'rl',
+    '*0.29999|0.09999',
+    'Add your untouched 0.2 BTC to your new change. What is your wallet total?',
+    'Your outputs|0.2 + 0.09999|0.29999 BTC',
+    'The 0.2 BTC piece was never an input. It stays in the wallet.',
+  ],
+)
+page(
+  4,
+  'From history to current state',
+  [
+    'hhb',
+    'Remove A + B',
+    'Every full node keeps a fast index of spendable outputs. Remove the two inputs from this index. Their creation still exists in history.',
+    'UTXO index|A:0 spent|B:1 spent|C:0 live',
   ],
   [
-    'Read the spending rule',
-    'A Bitcoin output has a short program called a script. This one needs two different signatures from Alice, Bob and Carol. Who can unlock it?',
-    ['Alice alone', 'Bob and Carol', 'Carol twice'],
-    1,
-    ['One signature is short of two.', '', 'The signatures must come from distinct keys.'],
-    'A node runs the spending rule. Two authorized keys satisfy this two-of-three policy.',
+    'r^m',
+    'Insert D',
+    'Insert David’s output and your change as D:0 and D:1. Replaying the same valid history produces the same index.',
+    'Beacon 3 / 4|C:0 • D:0 • D:1|Value ✓',
+  ],
+)
+page(
+  5,
+  'Authorization is not ordering',
+  [
+    'lmbt',
+    'X:0 · 1 BTC',
+    'The last Beacon light needs one agreed history. Sign two conflicting payments with the same 1 BTC output, ignoring fees.',
+    'X:0 unspent|Alice ✓|Bob ✓',
   ],
   [
-    'Open a Taproot output',
-    'Taproot can hide alternative spending rules behind one public key. A cooperative spend uses a signature for that key. What is revealed about the unused script paths?',
-    ['Every possible rule', 'No unused rules'],
-    1,
-    ['A key-path spend never needs to reveal the script tree.', ''],
-    'A script-path spend instead reveals the chosen script and a proof linking it to the output. The other scripts stay hidden.',
+    'rcc',
+    'Pay Alice',
+    'Both signatures pass. One computer kept Alice’s request first, another kept Bob’s. Try a history that includes Alice’s payment first.',
+    'Alice paid|X:0 spent|Bob pending',
   ],
   [
-    'Fund a channel',
-    'Alice locks 8,000 sats and Bob locks 2,000 in a Lightning channel. How much can they hold together without adding funds?',
-    ['8,000 sats', '10,000 sats', '20,000 sats'],
-    1,
-    ['Include Bob’s contribution.', '', 'A channel can’t double its funding.'],
-    'Both parties sign updates to divide this capacity. Funding and final settlement happen on the blockchain.',
+    'lh',
+    'Pay again|*Reject Bob',
+    'Bob’s signature is still genuine. What must a node do with his payment in this history?',
+    'Double spend|No X:0 left|Rejected',
+    'Bob’s payment needs X:0. Alice’s payment has already consumed it.',
+  ],
+)
+page(
+  6,
+  'Proof of work',
+  [
+    'smmfhh',
+    'Start search',
+    'Who proposes the order? Miners compete to find a rare hash. Run the book’s toy search for SHA-256 of “Bitcoin:” plus a changing counter.',
+    'Toy search|@mine',
   ],
   [
-    'Update the channel',
-    'Alice pays Bob 3,000 sats inside the channel. Ignore fees and reserves.',
-    'channel',
-    'Their signed update reallocates the same 10,000 sats. A unilateral close uses an enforceable transaction on the blockchain.',
+    'uhr',
+    'Verify once',
+    'Four leading zeros take 65,536 trials on average. Check the winning counter with one hash. Each extra zero makes the search 16 times harder.',
+    'Check winner|@proof',
+  ],
+)
+page(
+  6,
+  'The real target',
+  [
+    'ccrb',
+    'Hash header',
+    'Bitcoin hashes a binary block header twice with SHA-256. Read the result as a number. It must be at or below a target T.',
+    'Sample header|@header',
   ],
   [
-    'Protect the recovery words',
-    'A wallet backup can recreate spending keys. Which item can Alice safely give a customer who needs to pay her?',
-    ['Her recovery words', 'A fresh receiving address'],
-    1,
-    ['The recovery words can give someone control of her funds.', ''],
-    'An address tells someone where to pay. Keep the backup private. A new address also limits easy links between payments.',
+    'mhl',
+    '51|*50',
+    'Try a tiny target of 50. Which result passes the real comparison rule?',
+    'Hash ≤ T|50 ≤ 50 ✓',
+    'The target itself is allowed. Higher numbers fail.',
   ],
-]
+  [
+    'rs',
+    'Double speed',
+    'Mining machines called ASICs try independent hashes. Double the rate with the same target and the average wait halves. No attempt is ever due.',
+    'Fixed target|10 min → 5 min|Rate ×2',
+  ],
+)
+page(
+  6,
+  'Difficulty and block construction',
+  [
+    'l^r',
+    '*Lower target|Raise target',
+    'After 2,016 blocks averaging five minutes, the network wants ten minutes again. Which adjustment makes winning harder?',
+    'Retarget|Target ×0.5|Difficulty ×2',
+    'Lowering the target leaves fewer winning numbers.',
+  ],
+  [
+    'cchmtc',
+    'Extra nonce',
+    'The four-byte nonce can run out. Varying extra data in the miner’s reward transaction changes the transaction summary and gives a fresh header.',
+    'New search space|Coinbase → root|New header',
+  ],
+)
+page(
+  7,
+  'When two miners win',
+  [
+    'rmb',
+    'Block 100',
+    'Two miners have built on block 100 almost simultaneously. Check their branches. A full node checks all the rules before comparing work.',
+    'Common parent|101A valid|101B valid',
+  ],
+  [
+    'spltma',
+    '102 on A',
+    'Both branches have equal work. Carry a new valid block to A. Nodes can now agree when they learn about it.',
+    'A • 101 → 102|B • 101 stale',
+  ],
+  [
+    'lrh',
+    '5 × 10|*4 × 20',
+    'Another race! Both histories are valid. Choose the one with more total work, even if it has fewer blocks.',
+    'Reorganization|Undo 50|Apply 80',
+    'Five blocks of ten give 50. Four of twenty give 80. Reverse old state changes before applying the winner.',
+  ],
+)
+page(
+  7,
+  'Confirmations and finality',
+  [
+    'llm',
+    'Include payment',
+    'The block containing a payment gives it one confirmation. Build on top to make reversal more expensive.',
+    'Confirmation 1|Payment included',
+  ],
+  [
+    'u',
+    'Add a block',
+    'Blocks above the payment add work. A competing branch must catch up to replace this history.',
+    'Confirmation 2|One successor',
+  ],
+  [
+    'u',
+    'Add another',
+    'No fixed depth guarantees finality. If a rival is known to be three equal-work blocks behind with 10% of hash power, the chance of ever tying is small.',
+    'Known gap 3| (0.1 / 0.9)³|≈ 0.137%',
+  ],
+)
+page(7, 'Limits of mining power', [
+  'chhm',
+  '*Reject|Accept',
+  'A miner with immense work claims one million new BTC. Can a full node accept a block that breaks the issuance rule?',
+  'Beacon 4 / 4|Invalid block ✕|Order ✓',
+  'Hash power can delay or reorder transactions. It can’t make nodes accept a forbidden reward.',
+])
+page(
+  8,
+  'Where new bitcoin comes from',
+  [
+    'sru',
+    '50 BTC',
+    'All four lights are ready. Now bring them to the summit. First, power the lift. A block’s first transaction, the coinbase, can claim a subsidy plus fees.',
+    'Block 0|Subsidy 50 BTC',
+  ],
+  [
+    'u',
+    '210,000',
+    'New bitcoin comes from the subsidy. Jump up 210,000 blocks to halve it. Block height triggers each change.',
+    'Block 210,000|25 BTC',
+  ],
+  [
+    'r',
+    '420,000',
+    'The next halving reduces new issuance again. Existing balances stay the same.',
+    'Block 420,000|12.5 BTC',
+  ],
+  [
+    'l',
+    '630,000',
+    'Subsidies are computed in whole sats. Rounding brings the possible sum just below 21 million BTC.',
+    'Block 630,000|6.25 BTC',
+  ],
+  [
+    'u',
+    '840,000',
+    'Reach the 2024 halving. Miners still collect fees. Coinbase outputs must mature for 100 blocks before spending.',
+    'Block 840,000|3.125 BTC + fees',
+  ],
+)
+page(
+  9,
+  'Merkle trees and inclusion',
+  [
+    'bmlukmt',
+    '*H1|H3',
+    'To prove that transaction H0 is in a block, build a Merkle tree. Pair neighbors and double-hash them. Which leaf goes next to H0?',
+    'H0 + H1|@pair',
+    'The bottom row is H0, H1, H2, H3. Pair H0 with H1 first.',
+  ],
+  [
+    'rp',
+    'H2|*H23',
+    'You have H01. Which hash represents the entire other half? Preserve left-to-right order to reconstruct the root.',
+    'H01 + H23|@root',
+    'H2 alone leaves out H3. H23 represents both leaves.',
+  ],
+  [
+    '^m',
+    'Compare roots',
+    'The roots match. This proves inclusion under that root. Validating every spending rule is a separate job. A tree of 4,096 leaves needs just 12 siblings.',
+    'Merkle proof|12 × 32 bytes|384 bytes',
+  ],
+)
+page(
+  9,
+  'The 80-byte header',
+  [
+    'rs',
+    '4 + 32 + 32',
+    'Pack the version, parent hash and Merkle root. The root commits to transaction IDs, so the miner can work on a compact summary.',
+    'Header|4 + 32 + 32|68 bytes',
+  ],
+  [
+    'lmh',
+    '4 + 4 + 4',
+    'Add time, compact target and nonce. Hash exactly these serialized bytes twice. Hash displays usually reverse the byte order.',
+    '80 bytes|@header',
+  ],
+  [
+    'cu',
+    'Witness',
+    'The transaction ID excludes witness data. The wtxid includes it. A separate commitment in the coinbase binds witness data.',
+    'Base → txid|With witness → wtxid',
+  ],
+)
+page(
+  10,
+  'From wallet to confirmation',
+  [
+    'mrr',
+    'Relay',
+    'A wallet signs and sends a payment. Peers check it before relaying. Their local waiting rooms, called mempools, can differ.',
+    'Local policy|A accepts|B declines',
+  ],
+  [
+    'hh',
+    '*1,400 sats|140 sats',
+    'Fees buy block space. A miner considers a 140 virtual byte transaction at 10 sats per virtual byte. What is the fee?',
+    '140 vB × 10|1,400 sats',
+    'Multiply virtual size by the rate per virtual byte.',
+  ],
+  [
+    'scl',
+    'Connect',
+    'Miners select transactions, find a proof and broadcast a block. A payment confirms when a full node connects the valid block to its active chain.',
+    'Relayed → mined|Confirmed ✓',
+  ],
+)
+page(
+  10,
+  'Replicated state',
+  [
+    'mr^l',
+    'Apply block',
+    'Each node checks scripts and amounts against its current UTXO set. Apply a valid block to remove inputs and create new outputs.',
+    'State S|Spend X|Create Y',
+  ],
+  [
+    'lc',
+    'Keep Y|*Restore X',
+    'The active branch changes. Undo this block before applying its replacement. What should reappear?',
+    'Rollback|Remove Y|Restore X',
+    'Undo the new outputs and restore the inputs this block spent.',
+  ],
+)
+page(
+  11,
+  'Bitcoin Script',
+  [
+    'clmth',
+    'OP_DUP',
+    'A spending rule is a small program. Start with a signature and public key on a stack. Duplicate the top item.',
+    'Stack|Signature|Key|Key',
+  ],
+  [
+    'r',
+    'OP_HASH160',
+    'Hash the top key with SHA-256, then RIPEMD-160. Bring in the expected key hash from the output.',
+    'Stack|Sig • key|Hash • expected',
+  ],
+  [
+    'l',
+    'EQUALVERIFY',
+    'Compare the two hashes. If they differ, the script stops. If equal, remove both from the stack.',
+    'Match ✓|Signature|Key',
+  ],
+  [
+    'hh',
+    'CHECKSIG',
+    'Now verify that this key signed the relevant transaction data. The stack must finish with a true result.',
+    'Script result|@verify',
+  ],
+)
+page(
+  11,
+  'SegWit, Schnorr and Taproot',
+  [
+    'mrp',
+    'Weigh block',
+    'SegWit separates the witness and still validates it. Weight equals three times base size plus total size. Divide by four and round up for virtual bytes.',
+    'Block limit|4,000,000 WU',
+  ],
+  [
+    'rcc',
+    'Schnorr',
+    'Taproot uses Schnorr signatures. A verifier compares two ways to compute the same point, using a public key P and a challenge e.',
+    'Schnorr|sG = R + eP',
+  ],
+  [
+    'b^',
+    'Key path',
+    'A Taproot output can commit to several scripts. A key-path spend reveals a signature. A script-path spend reveals the chosen rule and a proof.',
+    'Key path ✓|Unused scripts hidden',
+  ],
+)
+page(
+  12,
+  'Lightning channels',
+  [
+    'sml',
+    'Fund 1 BTC',
+    'Take the fast route to the Beacon. Alice and Bob lock 1 BTC on-chain. They can now sign new ways to divide it off-chain.',
+    'Channel open|Alice 0.7|Bob 0.3',
+  ],
+  [
+    'rh',
+    'Send 0.2',
+    'Alice pays Bob 0.2 BTC by signing a new state with him. No new block is required for this update. Ignore fees and reserves.',
+    'Channel update|Alice 0.5|Bob 0.5',
+  ],
+  [
+    'lmcfh',
+    'Return 0.1',
+    'Bob pays 0.1 BTC back. The total stays at one. On-chain enforcement and timelocks help protect against obsolete states.',
+    'Channel update|Alice 0.6|Bob 0.4',
+  ],
+  [
+    'sfmss',
+    'Route to Carol',
+    'Conditional payments can cross multiple channels. Bob can forward a payment to Carol if the route has enough liquidity.',
+    'Alice → Bob → Carol|Route ready',
+  ],
+)
+page(
+  13,
+  'Threats and incentives',
+  [
+    'lch',
+    '*Diverse peers|One peer',
+    'The Beacon is isolated. A node whose entire network view is controlled can be misled. Which connection plan limits that risk?',
+    'Network restored|Independent views',
+    'Different peers reduce dependence on any one source of history.',
+  ],
+  [
+    'm^r',
+    'New address',
+    'Bitcoin’s ledger is public. Fresh change addresses make links less obvious, but spending patterns can still identify people. Protect wallet backups.',
+    'Privacy|Pseudonymous',
+  ],
+  [
+    'hclm',
+    'Power the lamp',
+    'Mining earns fees and subsidy but consumes hardware and electricity. These incentives affect participation without guaranteeing honest behavior.',
+    'Mining revenue|Subsidy + fees',
+  ],
+)
+page(
+  13,
+  'When a blockchain helps',
+  [
+    'rrphmt',
+    '*Database|Bitcoin',
+    'The bank asks how to track its own office supplies. It controls all writers and servers. Which system avoids needless duplicated checks?',
+    'One trusted writer|Database ✓',
+    'A trusted operator can use a database efficiently. Independent validation matters when there is no agreed operator.',
+  ],
+  [
+    '^slumkpuuh',
+    'Light the Beacon',
+    'Our islands have no shared administrator. Bring the four lights together. Hashes commit, keys authorize, outputs track value and valid work orders history.',
+    'Beacon online|4 lights restored|Pip + Luma',
+  ],
+)
+page(
+  14,
+  'Lab 1 • rebuild the chain',
+  [
+    'br',
+    'Edit block 1',
+    'One last test in the lighthouse workshop. This toy chain uses sorted JSON and three leading zeros. Change the middle record.',
+    'Toy chain|@editLab',
+  ],
+  [
+    'm',
+    'Re-mine 1',
+    'Re-mine just the changed block. Its successor still stores the old parent hash.',
+    'New proof|@partialLab',
+  ],
+  [
+    'r',
+    'Re-mine 2',
+    'Now rebuild the successor. The chain needs both valid links and valid proofs.',
+    'Chain checked|@fixedLab',
+  ],
+)
+page(
+  14,
+  'Lab 2 • apply a spend',
+  [
+    'llb',
+    'Spend funding',
+    'Run the accounting lab in integer sats. Spend 100,000,000 sats into 40,000,000 and 59,999,000 sats. Check the fee.',
+    'UTXO update|@applyLab',
+  ],
+  [
+    'h',
+    'Repeat input',
+    'Try the same funding output again. The validator checks that it still exists before changing anything.',
+    'Input check|@repeatLab',
+  ],
+)
+export const beatForPage = (n) => beats[pages[n - 3].start]
 
-// On the way to the second terminal the player carries a record across two
-// pads. The short labels are inscribed on the pads in the scene.
-export const paths = [
-  [],
-  [
-    ['Message', 'Start with the message “Pay Bob 6000”.'],
-    ['SHA-256', 'The fingerprint is always 256 bits long.'],
-  ],
-  [
-    ['Sign', 'Alice signs privately. Her key stays in the wallet.'],
-    ['Verify', 'Bob checks the signature with her public key.'],
-  ],
-  [
-    ['10,000 in', 'Spend the entire 10,000-sat output.'],
-    ['New outputs', 'The payment and change become separate outputs.'],
-  ],
-  [
-    ['Pay Bob', 'One request spends Alice’s output to pay Bob.'],
-    ['Pay Carol', 'Another request tries to spend the very same output.'],
-  ],
-  [
-    ['Nonce', 'A new counter value changes the header.'],
-    ['Hash', 'Compare its double hash with the target.'],
-  ],
-  [
-    ['Block A', 'The first block has its own fingerprint.'],
-    ['Block B', 'B stores A’s fingerprint in its header.'],
-  ],
-  [
-    ['Subsidy', 'Newly issued bitcoin supplies the subsidy.'],
-    ['Fees', 'Transaction fees come from existing bitcoin.'],
-  ],
-  [
-    ['A + B', 'Hash the neighboring IDs together to make AB.'],
-    ['AB + CD', 'Hash the two branches together to get the root.'],
-  ],
-  [
-    ['Pending', 'A peer can keep a valid payment in its mempool.'],
-    ['In a block', 'A block on the active chain gives one confirmation.'],
-  ],
-  [
-    ['Policy', 'The output says which conditions must hold.'],
-    ['Witness', 'The spender supplies data to satisfy them.'],
-  ],
-  [
-    ['Fund', 'An on-chain output locks funds for the channel.'],
-    ['Update', 'Both parties sign a new division of the balance.'],
-  ],
-  [
-    ['Check', 'Reject invalid blocks, however much work they show.'],
-    ['Compare', 'Compare cumulative work across the valid histories.'],
-  ],
-]
+// Interactive detours. Each pedestal represents a separate part of the
+// current operation. Land on the raised pieces, then return to the path.
+export const assemblies = {
+  3: ['Wake the four nodes', ['Node A', 'Node B', 'Node C', 'Node D']],
+  27: ['Choose the two inputs', ['0.5 BTC', '0.3 BTC']],
+  42: ['Check both branches', ['101 A', '101 B']],
+  57: ['Assemble the first 68 bytes', ['Version 4', 'Parent 32', 'Root 32']],
+  60: ['Pass the payment to peers', ['Peer A', 'Peer B', 'Peer C']],
+  80: ['Reunite the four lights', ['Hashes', 'Keys', 'UTXOs', 'Work']],
+}
