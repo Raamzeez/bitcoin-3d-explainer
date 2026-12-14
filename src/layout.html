@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080c13">
+<title>Bitcoin Atlas — How Bitcoin works in 3D</title>
+<style>/*style*/</style>
+</head>
+<body>
+<div id="atlas">
+<header>
+  <button id="home" aria-label="Bitcoin Atlas home"><span class="logo">₿</span>Bitcoin Atlas</button>
+  <div class="tools">
+    <button id="glossary" aria-label="Glossary" data-icon="book"><span>Glossary</span></button>
+    <button id="sources" aria-label="Sources" data-icon="library"><span>Sources</span></button>
+    <span class="divider"></span><button id="motion"></button>
+  </div>
+</header>
+<main>
+  <section id="lesson" aria-live="polite"></section>
+  <section id="stage" aria-label="Bitcoin in 3D">
+    <div id="world"></div>
+    <div id="controls">
+      <div class="hint" data-icon="drag">Drag to rotate <span>·</span> Scroll to zoom</div>
+      <div class="camera">
+        <button id="minus" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+        <button id="plus" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
+        <span class="divider"></span>
+        <button id="reset" data-icon="reset" title="Reset view" aria-label="Reset view"></button>
+      </div>
+      <button id="expand" data-icon="expand" title="Expand scene" aria-label="Expand scene"></button>
+    </div>
+  </section>
+</main>
+<nav aria-label="Chapters" id="chapters"></nav>
+<dialog id="modal" aria-labelledby="title">
+  <div class="top"><h2 id="title"></h2><button id="close" aria-label="Close dialog" data-icon="close"></button></div>
+  <div id="content"></div>
+</dialog>
+</div>
+<script>/*javascript*/</script>
+<!--licenses-->
+</body></html>

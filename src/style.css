@@ -1,0 +1,854 @@
+@font-face {
+  font-family: Inter;
+  src: url('data:font/woff2;base64,FONTDATA') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+body:not(.embed) {
+  background: #080c13;
+}
+#atlas {
+  --orange: #ffa027;
+  --stroke: rgba(180, 202, 237, 0.15);
+  --gap: clamp(26px, 4.3vw, 94px);
+  color: #f6f8fb;
+  font:
+    15px Inter,
+    Arial,
+    sans-serif;
+  min-height: max(680px, 100svh);
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 69% 43%, #162337 0%, #0d1522 33%, #080d16 59%, #080c13 81%);
+}
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  transition:
+    background 0.18s,
+    color 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s;
+  padding: 0;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+button:active {
+  filter: brightness(0.86);
+}
+[hidden] {
+  display: none !important;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+header,
+.tools,
+.camera,
+#controls,
+.hint,
+.actions,
+.top {
+  display: flex;
+  align-items: center;
+}
+header {
+  justify-content: space-between;
+  padding: 0 var(--gap);
+  height: clamp(72px, 9.9vh, 100px);
+  border-bottom: 1px solid rgba(174, 202, 243, 0.105);
+  position: relative;
+  z-index: 3;
+}
+#home {
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.98px;
+  gap: 11px;
+}
+.logo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ff9719;
+  color: white;
+  font:
+    bold 27px/1 Arial,
+    sans-serif;
+  transform: rotate(14deg);
+  padding-top: 1px;
+}
+.tools {
+  gap: clamp(22px, 2.5vw, 44px);
+}
+.tools button {
+  color: #c2c9d5;
+  font-size: 14px;
+  font-weight: 520;
+  min-height: 38px;
+}
+.tools button:hover,
+#controls button:hover,
+#close:hover,
+.back:hover {
+  color: white;
+  background: #ffffff0c;
+}
+.tools button:hover {
+  color: var(--orange);
+  background: none;
+}
+.divider {
+  display: block;
+  width: 1px;
+  height: 20px;
+  background: var(--stroke);
+}
+#motion,
+#expand,
+#close,
+.back {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--stroke);
+  background: #101722b0;
+  border-radius: 50%;
+}
+#motion svg {
+  width: 17px;
+}
+main {
+  display: flex;
+  align-items: stretch;
+  position: relative;
+  flex: 1;
+  min-height: 490px;
+}
+#lesson {
+  position: relative;
+  align-self: center;
+  z-index: 2;
+  margin: 30px 0 34px calc(var(--gap) + 0.8vw);
+  width: 34.3%;
+  pointer-events: none;
+}
+#lesson > * {
+  pointer-events: auto;
+}
+.eyebrow {
+  font-weight: 650;
+  color: var(--orange);
+  font-size: 12px;
+  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-transform: uppercase;
+}
+.eyebrow:before {
+  content: '';
+  width: 29px;
+  height: 2px;
+  background: var(--orange);
+}
+h1 {
+  font-size: clamp(48px, 5.21vw, 104px);
+  letter-spacing: -0.065em;
+  line-height: 1.035;
+  font-weight: 670;
+  margin: 0.34em 0 0.32em;
+}
+h1 span {
+  color: var(--orange);
+}
+#lesson p {
+  font-size: clamp(16px, 1.26vw, 23px);
+  line-height: 1.68;
+  letter-spacing: -0.013em;
+  color: #b2bdcd;
+  margin: 0;
+  max-width: 22.8em;
+  text-wrap: pretty;
+}
+#lesson .intro {
+  max-width: 21.3em;
+}
+.actions {
+  gap: 13px;
+  margin-top: 32px;
+}
+.primary {
+  background: var(--orange);
+  border: 1px solid #ffb145;
+  color: #17120b;
+  height: 52px;
+  padding: 0 23px;
+  border-radius: 12px;
+  font-size: 16px;
+  gap: 21px;
+  letter-spacing: -0.025em;
+  font-weight: 650;
+  box-shadow: 0 4px 24px #ff8d0914;
+}
+.primary:hover {
+  background: #ffb64d;
+  box-shadow: 0 4px 26px #ff8d0933;
+}
+.primary svg {
+  stroke-width: 2.15;
+}
+#stage {
+  position: absolute;
+  inset: 0 1.2% 0 36%;
+  display: flex;
+  flex-direction: column;
+}
+#world {
+  position: absolute;
+  inset: 0 0 56px;
+  overflow: hidden;
+  isolation: isolate;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 9%, #000 94%, transparent),
+    linear-gradient(transparent, #000 9%, #000 92%, transparent);
+  mask-composite: intersect;
+}
+.label {
+  position: absolute;
+  transform: translateX(-50%);
+  border: 1px solid #44516a99;
+  border-radius: 9px;
+  background: rgba(13, 20, 32, 0.93);
+  backdrop-filter: blur(10px);
+  height: 33px;
+  padding: 0 12px;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 550;
+  letter-spacing: -0.012em;
+  box-shadow: 0 4px 12px #03070e55;
+  color: #eef2fa;
+}
+.label:before {
+  content: '';
+  background: var(--orange);
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 8px #ff981855;
+  border-radius: 50%;
+}
+.label.lit,
+.label:hover {
+  border-color: #f69e3b;
+  color: #ffb249;
+  background: #211b18;
+}
+#controls {
+  position: absolute;
+  bottom: 18px;
+  right: calc(var(--gap) - 1.2vw);
+  gap: 10px;
+  color: #c1cad7;
+}
+.hint {
+  gap: 9px;
+  margin-right: 15px;
+  color: #8e9baf;
+  font-weight: 450;
+  font-size: 12px;
+}
+.hint svg {
+  width: 17px;
+  height: 17px;
+}
+.hint span {
+  color: #65758c;
+}
+.camera,
+#expand {
+  border-radius: 11px;
+  border: 1px solid var(--stroke);
+  background: #101824e0;
+}
+.camera button,
+#expand {
+  height: 38px;
+  width: 40px;
+  border-radius: 10px;
+}
+#expand {
+  height: 40px;
+}
+.camera .divider {
+  height: 16px;
+}
+.camera svg,
+#expand svg {
+  width: 18px;
+}
+#chapters {
+  display: flex;
+  margin: 6px var(--gap) clamp(20px, 4.25vh, 54px);
+  padding: 8px;
+  background: linear-gradient(120deg, #131c2a, #101723 60%, #101925);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 12px 40px #0002;
+  border-radius: 20px;
+  z-index: 2;
+}
+.chapter {
+  position: relative;
+  flex: 1;
+  flex-direction: column;
+  height: clamp(76px, 9.25vh, 104px);
+  gap: 10px;
+  color: #a8b4c6;
+  font-size: clamp(13px, 1vw, 17px);
+  font-weight: 520;
+  letter-spacing: -0.023em;
+  border-radius: 13px;
+  border: 1px solid transparent;
+}
+.chapter svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.65;
+}
+.chapter:hover {
+  background: #fff1;
+  color: white;
+}
+.chapter[aria-current] {
+  background: linear-gradient(120deg, #ff961d1c, #ff9b2512);
+  border-color: #ff9e2652;
+  color: var(--orange);
+}
+.chapter:not(:last-child):after {
+  content: '';
+  height: 29px;
+  width: 1px;
+  background: var(--stroke);
+  position: absolute;
+  right: -1px;
+}
+.chapter[aria-current]:after,
+.chapter:has(+ [aria-current]):after {
+  display: none;
+}
+.detail h1 {
+  font-size: clamp(38px, 3.7vw, 80px);
+  margin: 0.39em 0;
+  text-wrap: balance;
+}
+.detail .eyebrow {
+  font-size: 11px;
+}
+#lesson.detail p {
+  font-size: clamp(15px, 1.16vw, 21px);
+  max-width: 25em;
+}
+.detail .actions {
+  margin-top: 24px;
+}
+.detail .primary,
+.back {
+  height: 46px;
+  font-size: 15px;
+}
+.back {
+  width: 46px;
+  border-radius: 11px;
+}
+.experiment {
+  margin-top: 20px;
+  max-width: 405px;
+  border-left: 2px solid #ef982f;
+  padding: 3px 0 3px 17px;
+  font-size: 14px;
+  line-height: 1.58;
+  color: #c6cfdd;
+}
+.experiment strong {
+  font-weight: 600;
+  color: white;
+}
+.try,
+.further {
+  color: #ffaf4b;
+  font-size: 14px;
+  font-weight: 580;
+  margin-top: 7px;
+}
+.further {
+  margin: 0 0 0 6px;
+  color: #adbacc;
+}
+.try:hover,
+.further:hover {
+  color: white;
+  text-decoration: underline;
+}
+#atlas.big #stage {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(ellipse at center, #17253a, #080d16 80%);
+}
+#atlas.big #world {
+  bottom: 62px;
+}
+#atlas.big #controls {
+  right: 22px;
+}
+#atlas.big #lesson,
+#atlas.big header,
+#atlas.big nav {
+  visibility: hidden;
+}
+body:has(.big) {
+  overflow: hidden;
+}
+dialog {
+  color: inherit;
+  background: #111a29;
+  border: 1px solid #384352;
+  border-radius: 20px;
+  width: min(520px, 94vw);
+  max-height: 80svh;
+  padding: 26px;
+  box-shadow: 0 30px 90px #0009;
+  scrollbar-color: #435066 transparent;
+}
+dialog::backdrop {
+  background: #03070dc9;
+  backdrop-filter: blur(6px);
+}
+.top {
+  justify-content: space-between;
+  gap: 10px;
+}
+h2 {
+  margin: 0;
+  font-size: 25px;
+  letter-spacing: -0.045em;
+}
+#close {
+  flex: none;
+  width: 35px;
+  height: 35px;
+}
+#content {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #b9c4d4;
+}
+#content strong,
+h3,
+dt {
+  font-weight: 600;
+  color: white;
+}
+#content h3 {
+  font-size: 16px;
+  margin: 20px 0 4px;
+}
+#content p {
+  margin: 12px 0;
+}
+#content input {
+  width: 100%;
+  background: #080d15;
+  border: 1px solid #384556;
+  padding: 11px 14px;
+  margin-top: 18px;
+  border-radius: 9px;
+}
+dt {
+  margin-top: 14px;
+}
+dd {
+  margin: 4px 0;
+}
+.ref {
+  font-size: 13px;
+  color: #95a4ba;
+  border-top: 1px solid var(--stroke);
+  padding-top: 16px;
+  margin-top: 22px;
+}
+.ref div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.ref b {
+  color: var(--orange);
+  white-space: nowrap;
+  font-weight: 520;
+}
+@media (max-width: 1100px) {
+  #atlas {
+    --gap: 3.6vw;
+  }
+  #controls {
+    right: 2.4vw;
+  }
+  .chapter {
+    font-size: 12px;
+  }
+  .label {
+    font-size: 12px;
+    height: 30px;
+    padding: 0 9px;
+  }
+  .detail .primary {
+    padding: 0 14px;
+    gap: 10px;
+  }
+  .further {
+    font-size: 13px;
+  }
+  #lesson.detail {
+    width: 36%;
+  }
+}
+@media (max-width: 840px) {
+  #atlas {
+    --gap: 5vw;
+    min-height: 100svh;
+  }
+  header {
+    height: 65px;
+  }
+  #home {
+    font-size: 19px;
+    gap: 8px;
+  }
+  .logo {
+    width: 31px;
+    height: 31px;
+    font-size: 24px;
+  }
+  .tools {
+    gap: 18px;
+  }
+  #motion {
+    width: 35px;
+    height: 35px;
+    min-height: 35px;
+  }
+  main {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #lesson,
+  #lesson.detail {
+    width: auto;
+    margin: 28px var(--gap) 0;
+    text-align: center;
+  }
+  .eyebrow,
+  .actions {
+    justify-content: center;
+  }
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.6px;
+    gap: 8px;
+  }
+  .eyebrow:before {
+    display: none;
+  }
+  h1,
+  .detail h1 {
+    font-size: clamp(34px, 6.7vw, 52px);
+    margin: 12px 0;
+  }
+  h1 br {
+    display: none;
+  }
+  #lesson p,
+  #lesson .intro,
+  #lesson.detail p {
+    font-size: 15px;
+    line-height: 1.53;
+    max-width: 35em;
+    margin: auto;
+  }
+  .actions,
+  .detail .actions {
+    margin-top: 18px;
+  }
+  .primary,
+  .detail .primary,
+  .back {
+    height: 43px;
+    font-size: 14px;
+    gap: 14px;
+    padding: 0 17px;
+  }
+  .back {
+    width: 43px;
+  }
+  .experiment {
+    margin: 16px auto 0;
+    border: none;
+    padding: 0;
+  }
+  #stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(382px, 78vw, 605px);
+  }
+  #controls {
+    bottom: 10px;
+    right: var(--gap);
+  }
+  #world {
+    inset: 0 0 46px;
+  }
+  .hint {
+    font-size: 0;
+    gap: 0;
+  }
+  .hint:after {
+    content: 'Drag to rotate';
+    font-size: 12px;
+    margin-left: 7px;
+  }
+  #chapters {
+    margin: 8px 3vw 22px;
+    padding: 5px;
+    border-radius: 16px;
+  }
+  .chapter {
+    height: 65px;
+    font-size: 11px;
+    gap: 8px;
+  }
+  .chapter svg {
+    width: 21px;
+    height: 21px;
+  }
+  .embed #atlas {
+    min-height: 0;
+  }
+  .embed #stage {
+    height: clamp(382px, 76vw, 540px);
+  }
+}
+@media (max-width: 620px) {
+  .tools button span,
+  .tools .divider {
+    display: none;
+  }
+  .tools {
+    gap: 16px;
+  }
+  #lesson {
+    margin-top: 24px;
+  }
+  .label {
+    height: 25px;
+    font-size: 10.5px;
+    gap: 4px;
+    padding: 0 6px;
+    border-radius: 6px;
+  }
+  .label:before {
+    width: 4px;
+    height: 4px;
+  }
+  #chapters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+  .chapter {
+    height: 58px;
+    border-radius: 9px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  .chapter:nth-child(4):after {
+    display: none;
+  }
+  .chapter:last-child {
+    grid-column: span 2;
+  }
+  #stage {
+    height: clamp(352px, 90vw, 480px);
+  }
+  #lesson p,
+  #lesson .intro,
+  #lesson.detail p {
+    font-size: 14px;
+    max-width: 29em;
+  }
+  .experiment {
+    font-size: 13px;
+  }
+  #controls {
+    width: 90%;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+  .hint {
+    margin-right: auto;
+  }
+  .camera button,
+  #expand {
+    width: 35px;
+    height: 34px;
+  }
+  #expand {
+    height: 36px;
+  }
+  .further {
+    margin-left: 0;
+  }
+  .actions {
+    gap: 10px;
+  }
+  dialog {
+    padding: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+.tag {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  text-align: center;
+  line-height: 1.45;
+  padding: 8px 14px;
+  border: 1px solid #37455b;
+  background: #0d1522ee;
+  border-radius: 10px;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px #0209134f;
+}
+.tag span {
+  color: #97a7ba;
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.tag b {
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.024em;
+}
+.tag[data-tone='gold'] b {
+  color: #ffae43;
+}
+.tag[data-tone='good'] b {
+  color: #72e6c2;
+}
+.tag[data-tone='error'] b {
+  color: #ff937a;
+}
+#lesson.detail {
+  width: 32%;
+}
+@media (max-width: 1100px) {
+  .tag {
+    padding: 6px 10px;
+  }
+  .tag b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 840px) {
+  #lesson.detail {
+    width: auto;
+  }
+}
+@media (max-width: 620px) {
+  .tag {
+    padding: 5px 7px;
+    line-height: 1.28;
+    border-radius: 7px;
+  }
+  .tag span {
+    font-size: 10px;
+  }
+  .tag b {
+    font-size: 11.5px;
+  }
+}
+.still canvas {
+  cursor: default;
+  touch-action: pan-y;
+}
+.still .hint {
+  font-size: 12px;
+}
+.still .hint:after {
+  display: none;
+}
+.still header .divider {
+  display: none;
+}
+@media (max-width: 620px) {
+  .still .hint {
+    font-size: 10px;
+  }
+}
+@media (min-width: 841px) and (max-width: 1000px) {
+  .detail .actions {
+    gap: 7px;
+  }
+  .detail .primary {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
