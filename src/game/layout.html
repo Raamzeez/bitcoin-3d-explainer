@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090e21">
+<title>Bitbound · A Bitcoin Adventure</title>
+<style>/*style*/</style>
+</head>
+<body>
+<main id="game">
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="scene" aria-label="Guide Pip across the platforms. Use the arrow keys to move and space to jump. The Assist button can take you to a learning station."></canvas>
+<header>
+ <a href="index.html" id="brand"><span>₿</span> Bitcoin Atlas</a>
+ <section id="stage" hidden><b id="num"></b><div><small id="count"></small><strong id="title"></strong></div></section>
+ <div class="tools">
+  <output id="score" hidden></output>
+  <button id="route" title="World map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg><span>World map</span></button>
+  <button id="sound" title="Turn on sound" aria-label="Turn on sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="m16 9 6 6m0-6-6 6"/></svg></button>
+  <button id="pause" hidden title="Pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></svg></button>
+ </div>
+</header>
+<section id="intro">
+ <div class="kicker"><i></i>A Bitcoin adventure</div>
+ <h1 aria-label="Bitbound"><svg id="wordmark" aria-hidden="true" viewBox="0 0 47 8.3"></svg></h1>
+ <p>Jump inside Alice’s computer. Guide Pip across the network and deliver a payment to Bob.</p>
+ <div class="row"><button class="prime" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></svg><span>Start game</span></button>
+ <button id="how">How to play</button></div>
+</section>
+<div id="mission" hidden><span id="goal"></span><button id="assist" title="Travel directly to the objective">Assist ↗</button></div>
+<div id="beacon" hidden></div>
+<div id="fork" hidden><small>Choose a platform</small><strong id="question"></strong></div>
+<button id="lane0" class="lane" hidden></button><button id="lane1" class="lane" hidden></button>
+<div id="feedback" role="status"></div>
+<footer id="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump twice</span><span><kbd>M</kbd> Map</span></footer>
+<div id="touch" hidden><button aria-label="Move left" data-dir="-1">←</button><button aria-label="Move right" data-dir="1">→</button><button id="jump" aria-label="Jump">↑</button></div>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+ <div class="bar"><small id="sheetTitle"></small><button id="close" aria-label="Close">×</button></div>
+ <section id="inside"></section>
+</dialog>
+</main>
+<script>/*javascript*/</script>
+</body></html>

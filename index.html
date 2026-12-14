@@ -859,6 +859,51 @@ dd {
     font-size: 14px;
   }
 }
+#game-link {
+  color: var(--orange);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 620;
+  font-size: 14px;
+  text-decoration: none;
+}
+#game-link:hover {
+  color: #ffcb7c;
+}
+#game-link svg {
+  width: 16px;
+}
+@media (max-width: 520px) {
+  #game-link {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .tools {
+    gap: 10px;
+  }
+  #home {
+    font-size: 16px;
+  }
+  .tools #motion {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+  }
+  .logo {
+    width: 28px;
+    height: 28px;
+    font-size: 20px;
+  }
+}
+@media (max-width: 365px) {
+  #game-link svg {
+    display: none;
+  }
+  .tools {
+    gap: 7px;
+  }
+}
 </style>
 </head>
 <body>
@@ -866,6 +911,7 @@ dd {
 <header>
   <button id="home" aria-label="Bitcoin Atlas home"><span class="logo">₿</span>Bitcoin Atlas</button>
   <div class="tools">
+    <a id="game-link" href="game.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8Z" fill="currentColor"/></svg>Play game</a>
     <button id="glossary" aria-label="Glossary" data-icon="book"><span>Glossary</span></button>
     <button id="sources" aria-label="Sources" data-icon="library"><span>Sources</span></button>
     <span class="divider"></span><button id="motion"></button>
@@ -4843,6 +4889,27 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
+The MIT License (MIT)
+
+Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 The MIT License (MIT)
 
 Copyright (c) 2022 Paul Miller (https://paulmillr.com)

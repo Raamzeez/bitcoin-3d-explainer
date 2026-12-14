@@ -852,3 +852,48 @@ dd {
     font-size: 14px;
   }
 }
+#game-link {
+  color: var(--orange);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 620;
+  font-size: 14px;
+  text-decoration: none;
+}
+#game-link:hover {
+  color: #ffcb7c;
+}
+#game-link svg {
+  width: 16px;
+}
+@media (max-width: 520px) {
+  #game-link {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .tools {
+    gap: 10px;
+  }
+  #home {
+    font-size: 16px;
+  }
+  .tools #motion {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+  }
+  .logo {
+    width: 28px;
+    height: 28px;
+    font-size: 20px;
+  }
+}
+@media (max-width: 365px) {
+  #game-link svg {
+    display: none;
+  }
+  .tools {
+    gap: 7px;
+  }
+}
